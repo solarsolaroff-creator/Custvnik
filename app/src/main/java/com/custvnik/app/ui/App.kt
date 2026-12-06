@@ -305,7 +305,7 @@ fun LoginWebViewSheet(
                 TextButton(onClick = {
                     val cm = CookieManager.getInstance()
                     val cookies = (cm.getCookie(currentUrl) ?: "") + "; " + (cm.getCookie(host) ?: "")
-                    val cookieToken = Regex("aupd_token=([^;\s]+)").find(cookies)?.groupValues?.get(1) ?: ""
+                    val cookieToken = Regex("aupd_token=([^;\\s]+)").find(cookies)?.groupValues?.get(1) ?: ""
                     onCaptured(cookieToken, cookies)
                 }) { Text("Готово") }
                 if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -342,7 +342,7 @@ fun LoginWebViewSheet(
                                         val tokenValue = Regex("\"aupd\"\\s*:\\s*\"([^\"]+)\"").find(cleaned)?.groupValues?.get(1) ?: ""
                                         val authValue = Regex("\"auth\"\\s*:\\s*\"([^\"]+)\"").find(cleaned)?.groupValues?.get(1) ?: ""
                                         val token = tokenValue.ifBlank { authValue }
-                                        val cookieToken = Regex("aupd_token=([^;\s]+)").find(cookies)?.groupValues?.get(1) ?: ""
+                                        val cookieToken = Regex("aupd_token=([^;\\s]+)").find(cookies)?.groupValues?.get(1) ?: ""
                                         val finalToken = token.ifBlank { cookieToken }
                                         val onAuthPage = url?.contains("/sign_in") == true || url?.contains("/login") == true || url?.contains("/esia/") == true
                                         val hasSession = finalToken.isNotBlank() || cookies.contains("aupd_token") || cookies.contains("session")
