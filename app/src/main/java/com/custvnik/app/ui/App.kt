@@ -1,0 +1,987 @@
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LoginScreen(initialHost: String, onLogin: (host: String, token: String, cookie: String) -> Unit) {
+    var host by remember { mutableStateOf(initialHost) }
+    var showWebView by remember { mutableStateOf(false) }
+    var webViewMode by remember { mutableStateOf("esia") } // esia or portal
+    var manualToken by remember { mutableStateOf("") }
+    var manualCookie by remember { mutableStateOf("") }
+    var showManual by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFFF7F8FF), C.bg, Color(0xFFF2EEFF))))
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            contentPadding = PaddingValues(top = 56.dp, bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            item {
+                Box(
+                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(listOf(C.primary, C.primary2))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.MenuBook, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("Custvnik", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = C.primary)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Электронный дневник\nнового уровня",
+                    fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = C.text,
+                    lineHeight = 38.sp, textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Оценки, расписание, домашка и рейтинг из «Моя школа» — в одном красивом приложении.",
+                    fontSize = 15.sp, color = C.muted, textAlign = TextAlign.Center, lineHeight = 22.sp,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+                Spacer(Modifier.height(28.dp))
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                ) {
+                    Column(Modifier.padding(20.dp)) {
+                        Text("Вход", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.text)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Войдите через Госуслуги — как в обычной «Моей школе».", fontSize = 13.sp, color = C.muted)
+                        Spacer(Modifier.height(18.dp))
+
+                        OutlinedTextField(
+                            value = host,
+                            onValueChange = { host = it },
+                            label = { Text("Адрес портала") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        Spacer(Modifier.height(14.dp))
+
+                        Button(
+                            onClick = { webViewMode = "esia"; showWebView = true; error = null },
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D4CD3))
+                        ) {
+                            Icon(Icons.Rounded.Shield, null)
+                            Spacer(Modifier.width(10.dp))
+                            Text("Войти через Госуслуги", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        OutlinedButton(
+                            onClick = { webViewMode = "portal"; showWebView = true; error = null },
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Icon(Icons.Rounded.Language, null, tint = C.primary)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Войти через портал «Моя школа»", color = C.primary, fontWeight = FontWeight.SemiBold)
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        TextButton(onClick = { showManual = !showManual }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text(if (showManual) "Скрыть ручной ввод" else "Ввести токен вручную", color = C.muted)
+                        }
+
+                        AnimatedVisibility(visible = showManual) {
+                            Column {
+                                OutlinedTextField(
+                                    value = manualToken,
+                                    onValueChange = { manualToken = it },
+                                    label = { Text("Токен (aupd_token / Bearer)") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    minLines = 2
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedTextField(
+                                    value = manualCookie,
+                                    onValueChange = { manualCookie = it },
+                                    label = { Text("Cookie (необязательно)") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    minLines = 2
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Button(
+                                    onClick = {
+                                        if (manualToken.isBlank() && manualCookie.isBlank()) {
+                                            error = "Вставьте токен или cookie"
+                                        } else {
+                                            onLogin(host.trim().trimEnd('/'), manualToken.trim(), manualCookie.trim())
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) { Text("Подключиться", fontWeight = FontWeight.Bold) }
+                            }
+                        }
+
+                        if (error != null) {
+                            Spacer(Modifier.height(12.dp))
+                            Box(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.roseSoft).padding(12.dp)
+                            ) { Text(error!!, color = C.rose, fontSize = 13.sp) }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+                Text("Данные авторизации хранятся только на этом устройстве.", fontSize = 12.sp, color = C.muted, textAlign = TextAlign.Center)
+            }
+        }
+    }
+
+    if (showWebView) {
+        LoginWebViewSheet(
+            host = host.trim().trimEnd('/'),
+            mode = webViewMode,
+            onClose = { showWebView = false },
+            onCaptured = { newToken, newCookie ->
+                showWebView = false
+                onLogin(host.trim().trimEnd('/'), newToken, newCookie)
+            }
+        )
+    }
+}
+@SuppressLint("SetJavaScriptEnabled")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LoginWebViewSheet(
+    host: String,
+    mode: String,
+    onClose: () -> Unit,
+    onCaptured: (token: String, cookie: String) -> Unit
+) {
+    val startUrl = when (mode) {
+        "esia" -> "$host/esia/16?redirect=/"
+        else -> "$host/16/"
+    }
+    var currentUrl by remember { mutableStateOf(startUrl) }
+    var loading by remember { mutableStateOf(true) }
+    var captured by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheetState,
+        containerColor = Color.White,
+        dragHandle = { BottomSheetDefaults.DragHandle() }
+    ) {
+        Column(Modifier.fillMaxHeight(0.94f)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад") }
+                Column(Modifier.weight(1f)) {
+                    Text("Вход через Госуслуги", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = C.text)
+                    Text(
+                        currentUrl.take(60),
+                        fontSize = 11.sp, color = C.muted, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = C.primary)
+
+            Box(Modifier.fillMaxSize()) {
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.databaseEnabled = true
+                            settings.userAgentString = settings.userAgentString + " CustvnikApp"
+                            CookieManager.getInstance().setAcceptCookie(true)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                    loading = true
+                                    if (url != null) currentUrl = url
+                                }
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    loading = false
+                                    if (url != null) currentUrl = url
+                                    if (captured || view == null) return
+                                    val cm = CookieManager.getInstance()
+                                    val cookies = cm.getCookie(url) ?: cm.getCookie(host) ?: ""
+                                    // try to grab token from localStorage
+                                    view.evaluateJavascript(
+                                        "(function(){try{return JSON.stringify({aupd:localStorage.getItem('aupd_token')||localStorage.getItem('token')||localStorage.getItem('access_token')||'',auth:localStorage.getItem('auth')||''});}catch(e){return '{}';}})()"
+                                    ) { raw ->
+                                        if (captured) return@evaluateJavascript
+                                        val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "{}"
+                                        val tokenValue = Regex("\"aupd\"\\s*:\\s*\"([^\"]+)\"").find(cleaned)?.groupValues?.get(1) ?: ""
+                                        val authValue = Regex("\"auth\"\\s*:\\s*\"([^\"]+)\"").find(cleaned)?.groupValues?.get(1) ?: ""
+                                        val token = tokenValue.ifBlank { authValue }
+                                        val looksLoggedIn = token.isNotBlank() || (cookies.contains("aupd_token") && url?.contains("/login") == false && url?.contains("/sign_in") == false)
+                                        val onPortalHome = url != null && (url == "$host/" || url == "$host" || url.contains("/profile") || (url.contains(host) && !url.contains("/sign_in") && !url.contains("/esia") && !url.contains("/login") && cookies.contains("aupd")))
+                                        if (looksLoggedIn || (onPortalHome && cookies.isNotBlank())) {
+                                            val cookieToken = Regex("aupd_token=([^;]+)").find(cookies)?.groupValues?.get(1) ?: ""
+                                            val finalToken = token.ifBlank { cookieToken }
+                                            if (finalToken.isNotBlank() || cookies.length > 20) {
+                                                captured = true
+                                                onCaptured(finalToken, cookies)
+                                            }
+                                        }
+                                    }
+                                }
+                                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                    return false
+                                }
+                            }
+                            loadUrl(startUrl)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+    }
+}
+
+data class UiState(
+    val loading: Boolean = false,
+    val error: String? = null,
+    val profile: Profile? = null,
+    val students: List<Profile> = emptyList(),
+    val selectedStudentId: String = "",
+    val selectedDate: LocalDate = LocalDate.now(),
+    val schedule: List<Activity> = emptyList(),
+    val homework: List<HomeworkItem> = emptyList(),
+    val marks: List<MarksSubject> = emptyList(),
+    val rating: List<RatingItem> = emptyList(),
+    val ratingError: String? = null
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainShell(
+    api: Api,
+    initialStudentId: String,
+    initialName: String,
+    onLogout: () -> Unit,
+    onStudentRemember: (String, String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableStateOf(Tab.Home) }
+    var state by remember { mutableStateOf(UiState(selectedStudentId = initialStudentId)) }
+
+    fun currentStudent(): Profile? {
+        val id = state.selectedStudentId
+        return state.students.find { (it.studentId?.toString() ?: it.id?.toString()) == id }
+            ?: state.profile
+    }
+
+    fun loadAll(studentId: String = state.selectedStudentId, date: LocalDate = state.selectedDate) {
+        if (studentId.isBlank()) return
+        scope.launch {
+            state = state.copy(loading = true, error = null, ratingError = null)
+            val from = date.minusDays(14)
+            val to = date.plusDays(14)
+            val sched = api.getSchedule(studentId, date)
+            val hw = api.getHomework(studentId, from, to)
+            val marks = api.getMarks(studentId, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(1))
+            val rating = api.getRating(studentId)
+            state = state.copy(
+                loading = false,
+                schedule = sched.getOrElse { emptyList() },
+                homework = hw.getOrElse { emptyList() }.sortedBy { it.dueDate() },
+                marks = marks.getOrElse { emptyList() },
+                rating = rating.getOrElse { emptyList() },
+                ratingError = rating.exceptionOrNull()?.message,
+                error = listOfNotNull(
+                    sched.exceptionOrNull()?.let { "Расписание: ${it.message}" }.takeIf { sched.isFailure && hw.isFailure && marks.isFailure },
+                ).firstOrNull()
+            )
+        }
+    }
+
+    fun loadProfile() {
+        scope.launch {
+            state = state.copy(loading = true, error = null)
+            val res = api.getProfile()
+            res.onSuccess { p ->
+                val students = (p.children + p.profiles).ifEmpty { listOf(p) }
+                val chosen = initialStudentId.ifBlank { (students.firstOrNull()?.studentId ?: students.firstOrNull()?.id ?: p.studentId ?: p.id)?.toString() ?: "" }
+                val chosenName = students.find { (it.studentId?.toString() ?: it.id?.toString()) == chosen }?.displayName() ?: p.displayName()
+                state = state.copy(profile = p, students = students, selectedStudentId = chosen, loading = false)
+                onStudentRemember(chosen, chosenName)
+                loadAll(chosen, state.selectedDate)
+            }.onFailure { e ->
+                // still allow app to work with manual student id
+                state = state.copy(loading = false, error = "Не удалось загрузить профиль: ${e.message}")
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { loadProfile() }
+
+    Scaffold(
+        containerColor = C.bg,
+        bottomBar = {
+            NavigationBar(containerColor = Color.White, tonalElevation = 2.dp) {
+                Tab.entries.forEach { t ->
+                    NavigationBarItem(
+                        selected = tab == t,
+                        onClick = { tab = t },
+                        icon = { Icon(t.icon, null) },
+                        label = { Text(t.label, fontSize = 11.sp, maxLines = 1) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = C.primary,
+                            selectedTextColor = C.primary,
+                            indicatorColor = C.primarySoft,
+                            unselectedIconColor = C.muted,
+                            unselectedTextColor = C.muted
+                        )
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            // Top bar
+            Surface(color = C.bg) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tab.label, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
+                        Text(
+                            when (tab) {
+                                Tab.Home -> "Обзор на сегодня"
+                                Tab.Schedule -> "Уроки по дням"
+                                Tab.Homework -> "Что нужно сделать"
+                                Tab.Grades -> "Успеваемость"
+                                Tab.Rating -> "Лидерборд класса"
+                            },
+                            fontSize = 13.sp, color = C.muted
+                        )
+                    }
+                    IconButton(
+                        onClick = { if (state.selectedStudentId.isNotBlank()) loadAll() else loadProfile() },
+                        modifier = Modifier.clip(CircleShape).background(Color.White)
+                    ) { Icon(Icons.Rounded.Refresh, "Обновить", tint = C.primary) }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(C.primary, C.primary2))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            (currentStudent()?.initials() ?: "У"),
+                            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp
+                        )
+                    }
+                }
+            }
+
+            if (state.students.size > 1) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                ) {
+                    items(state.students) { s ->
+                        val id = (s.studentId ?: s.id)?.toString() ?: ""
+                        val selected = id == state.selectedStudentId
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                state = state.copy(selectedStudentId = id)
+                                onStudentRemember(id, s.displayName())
+                                loadAll(id, state.selectedDate)
+                            },
+                            label = { Text(s.displayName(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = C.primarySoft,
+                                selectedLabelColor = C.primary
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (state.error != null) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.roseSoft).padding(12.dp)) {
+                    Text(state.error!!, color = C.rose, fontSize = 13.sp)
+                }
+            }
+
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { fadeIn() + slideInVertically { it / 20 } togetherWith fadeOut() + slideOutVertically { -it / 20 } },
+                label = "tab"
+            ) { t ->
+                when (t) {
+                    Tab.Home -> HomePage(state, onGo = { tab = it }, onReload = { loadAll() })
+                    Tab.Schedule -> SchedulePage(state, onDateChange = { d -> state = state.copy(selectedDate = d); loadAll(state.selectedStudentId, d) })
+                    Tab.Homework -> HomeworkPage(state)
+                    Tab.Grades -> GradesPage(state)
+                    Tab.Rating -> RatingPage(state, currentStudent())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit) {
+    val today = LocalDate.now()
+    val fmt = DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
+    val studentName = state.profile?.displayName() ?: "Ученик"
+    val avg = state.marks.mapNotNull { it.avg().replace(',', '.').toDoubleOrNull() }.let { if (it.isEmpty()) null else it.average() }
+    val hwCount = state.homework.count { it.isDone != true }
+    val lessonsToday = state.schedule.size
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Box(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF5B6CFF), Color(0xFF8A66FF))))
+                    .padding(22.dp)
+            ) {
+                Column(Modifier.padding(end = 80.dp)) {
+                    Text("Добро пожаловать 👋", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Привет, ${studentName.split(" ").getOrNull(1) ?: studentName.split(" ").firstOrNull() ?: "ученик"}!", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 34.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Вот что у тебя сегодня. Всё под контролем.", color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp)
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(today.format(fmt).replaceFirstChar { it.uppercase() }, Color.White.copy(alpha = 0.18f), Color.White)
+                        Pill(if (state.loading) "Обновляем..." else "Подключено", Color.White.copy(alpha = 0.18f), Color.White)
+                    }
+                }
+                Text("📘", fontSize = 54.sp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp))
+            }
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCard("Средний балл", if (avg != null) String.format(Locale.US, "%.2f", avg) else "—", Icons.Rounded.TrendingUp, C.blueSoft, C.blue, Modifier.weight(1f))
+                StatCard("Домашка", if (state.homework.isEmpty() && state.loading) "—" else hwCount.toString(), Icons.Rounded.AssignmentTurnedIn, C.greenSoft, C.green, Modifier.weight(1f))
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCard("Уроков сегодня", if (state.loading && state.schedule.isEmpty()) "—" else lessonsToday.toString(), Icons.Rounded.CalendarMonth, C.primarySoft, C.primary, Modifier.weight(1f))
+                StatCard("Оценок", if (state.marks.isEmpty() && state.loading) "—" else state.marks.sumOf { it.marks.size }.toString(), Icons.Rounded.Star, C.amberSoft, C.amber, Modifier.weight(1f))
+            }
+        }
+
+        item {
+            SectionHeader("Расписание на сегодня", "Все") { onGo(Tab.Schedule) }
+            CardBlock {
+                if (state.loading && state.schedule.isEmpty()) {
+                    Repeat(3) { SkeletonRow() }
+                } else if (state.schedule.isEmpty()) {
+                    EmptyBox("📅", "На сегодня уроков нет")
+                } else {
+                    state.schedule.take(5).forEachIndexed { i, a ->
+                        LessonRow(a)
+                        if (i < minOf(state.schedule.size, 5) - 1) DividerLine()
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionHeader("Ближайшая домашка", "Все") { onGo(Tab.Homework) }
+            CardBlock {
+                val items = state.homework.filter { it.isDone != true }.take(4)
+                if (state.loading && state.homework.isEmpty()) {
+                    Repeat(2) { SkeletonRow() }
+                } else if (items.isEmpty()) {
+                    EmptyBox("📚", "Домашних заданий нет")
+                } else {
+                    items.forEachIndexed { i, hw ->
+                        HomeworkRow(hw)
+                        if (i < items.lastIndex) DividerLine()
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionHeader("Последние оценки", "Все") { onGo(Tab.Grades) }
+            CardBlock {
+                val recent = state.marks.flatMap { subj -> subj.marks.map { m -> subj.title() to m } }.take(6)
+                if (state.loading && state.marks.isEmpty()) {
+                    Repeat(2) { SkeletonRow() }
+                } else if (recent.isEmpty()) {
+                    EmptyBox("📊", "Оценок пока нет")
+                } else {
+                    recent.forEachIndexed { i, (subj, mark) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(subj, fontWeight = FontWeight.SemiBold, color = C.text, fontSize = 14.sp)
+                                Text(mark.comment ?: "Оценка", color = C.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            MarkChip(mark.display())
+                        }
+                        if (i < recent.lastIndex) DividerLine()
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+@Composable
+fun SchedulePage(state: UiState, onDateChange: (LocalDate) -> Unit) {
+    val date = state.selectedDate
+    val fmt = DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
+    val days = (-2..10).map { LocalDate.now().plusDays(it.toLong()) }
+
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            CardBlock {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    IconButton(onClick = { onDateChange(date.minusDays(1)) }) { Icon(Icons.Rounded.ChevronLeft, null) }
+                    Text(date.format(fmt).replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = C.text, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { onDateChange(date.plusDays(1)) }) { Icon(Icons.Rounded.ChevronRight, null) }
+                }
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(days) { d ->
+                        val selected = d == date
+                        val isToday = d == LocalDate.now()
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) C.primary else Color(0xFFF4F5F9))
+                                .clickable { onDateChange(d) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(d.format(DateTimeFormatter.ofPattern("EE", Locale("ru"))).uppercase(), fontSize = 10.sp, color = if (selected) Color.White.copy(0.8f) else C.muted, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(4.dp))
+                            Text(d.dayOfMonth.toString(), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (selected) Color.White else C.text)
+                            if (isToday && !selected) {
+                                Spacer(Modifier.height(2.dp))
+                                Box(Modifier.size(4.dp).clip(CircleShape).background(C.primary))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            CardBlock {
+                if (state.loading && state.schedule.isEmpty()) {
+                    Repeat(4) { SkeletonRow() }
+                } else if (state.schedule.isEmpty()) {
+                    EmptyBox("📅", "Нет уроков на этот день")
+                } else {
+                    state.schedule.forEachIndexed { i, a ->
+                        LessonRow(a, showTeacher = true)
+                        if (i < state.schedule.lastIndex) DividerLine()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeworkPage(state: UiState) {
+    var filter by remember { mutableStateOf("upcoming") }
+    val today = LocalDate.now().toString()
+    val items = when (filter) {
+        "past" -> state.homework.filter { it.dueDate() < today }
+        "all" -> state.homework
+        else -> state.homework.filter { it.dueDate() >= today || it.dueDate().isBlank() }
+    }
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SegChip("Предстоящие", filter == "upcoming") { filter = "upcoming" }
+                SegChip("Прошедшие", filter == "past") { filter = "past" }
+                SegChip("Все", filter == "all") { filter = "all" }
+            }
+        }
+        item {
+            CardBlock {
+                if (state.loading && state.homework.isEmpty()) {
+                    Repeat(4) { SkeletonRow() }
+                } else if (items.isEmpty()) {
+                    EmptyBox("📚", "Домашних заданий нет")
+                } else {
+                    items.forEachIndexed { i, hw ->
+                        HomeworkRow(hw, expanded = true)
+                        if (i < items.lastIndex) DividerLine()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GradesPage(state: UiState) {
+    var tab by remember { mutableStateOf("current") }
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SegChip("Текущие", tab == "current") { tab = "current" }
+                SegChip("Итоговые", tab == "final") { tab = "final" }
+            }
+        }
+        if (state.loading && state.marks.isEmpty()) {
+            item { CardBlock { Repeat(5) { SkeletonRow() } } }
+        } else if (state.marks.isEmpty()) {
+            item { CardBlock { EmptyBox("📊", "Оценок пока нет") } }
+        } else {
+            if (tab == "current") {
+                items(state.marks) { subj ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(subj.title(), fontWeight = FontWeight.Bold, color = C.text, fontSize = 15.sp)
+                                    if (subj.avg().isNotBlank()) Text("Средний балл: ${subj.avg()}", color = C.muted, fontSize = 12.sp)
+                                }
+                                if (subj.avg().isNotBlank()) {
+                                    val v = subj.avg().replace(',', '.').toDoubleOrNull()
+                                    val color = when {
+                                        v == null -> C.primarySoft
+                                        v >= 4.5 -> C.greenSoft
+                                        v >= 3.5 -> C.blueSoft
+                                        v >= 2.5 -> C.amberSoft
+                                        else -> C.roseSoft
+                                    }
+                                    val tcolor = when {
+                                        v == null -> C.primary
+                                        v >= 4.5 -> C.green
+                                        v >= 3.5 -> C.blue
+                                        v >= 2.5 -> C.amber
+                                        else -> C.rose
+                                    }
+                                    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(color).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                        Text(subj.avg(), color = tcolor, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                    }
+                                }
+                            }
+                            if (subj.marks.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                    subj.marks.take(20).forEach { m -> MarkChip(m.display()) }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                item {
+                    CardBlock {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text("Предмет", modifier = Modifier.weight(1f), color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Итог", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        DividerLine()
+                        state.marks.forEachIndexed { i, subj ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(subj.title(), modifier = Modifier.weight(1f), color = C.text, fontSize = 14.sp)
+                                val final = subj.finalMark ?: subj.periods.lastOrNull()?.let { it.value ?: it.markValue } ?: "—"
+                                MarkChip(final)
+                            }
+                            if (i < state.marks.lastIndex) DividerLine()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RatingPage(state: UiState, me: Profile?) {
+    val myId = me?.studentId ?: me?.id
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            CardBlock {
+                Text("Рейтинг класса", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = C.text)
+                Spacer(Modifier.height(4.dp))
+                Text("Имена участников отображаются полностью.", color = C.muted, fontSize = 13.sp)
+            }
+        }
+
+        if (state.loading && state.rating.isEmpty()) {
+            item { CardBlock { Repeat(5) { SkeletonRow() } } }
+        } else if (state.rating.isEmpty()) {
+            item {
+                CardBlock {
+                    EmptyBox("🏆", "Рейтинг пока не загрузился")
+                    if (state.ratingError != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "API рейтинга на этом портале может отличаться. Ошибка: ${state.ratingError}",
+                            color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "При этом имена в данных, которые отдаёт API, нигде не скрываются клиентом.",
+                        color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            val sorted = state.rating.sortedBy { it.placeValue().takeIf { p -> p > 0 } ?: 9999 }
+            // podium top 3
+            val top3 = sorted.take(3)
+            if (top3.isNotEmpty()) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                        val order = listOf(1, 0, 2) // 2nd, 1st, 3rd
+                        order.forEach { idx ->
+                            val item = top3.getOrNull(idx)
+                            val place = item?.placeValue()?.takeIf { it > 0 } ?: (idx + 1)
+                            val height = when (place) { 1 -> 130.dp; 2 -> 105.dp; else -> 92.dp }
+                            val color = when (place) { 1 -> Color(0xFFFFF3D6); 2 -> Color(0xFFF2F4F8); else -> Color(0xFFFFEFE6) }
+                            val accent = when (place) { 1 -> C.amber; 2 -> Color(0xFF8A90A6); else -> Color(0xFFD88A5A) }
+                            Column(
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(color).padding(10.dp).height(height),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(if (place == 1) "👑" else "#$place", fontSize = 18.sp, color = accent, fontWeight = FontWeight.ExtraBold)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        item?.displayName() ?: "—",
+                                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = C.text,
+                                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(item?.scoreValue() ?: "—", fontSize = 12.sp, color = accent, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            itemsIndexed(sorted) { _, item ->
+                val isMe = myId != null && (item.studentId == myId || item.personId == myId)
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (isMe) C.primarySoft else Color.White)
+                        .border(1.dp, if (isMe) Color(0xFFD7DCFF) else C.line, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(if (isMe) C.primary else Color(0xFFF3F4F8)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val p = item.placeValue()
+                        Text(
+                            if (p > 0) "$p" else "•",
+                            color = if (isMe) Color.White else C.text,
+                            fontWeight = FontWeight.ExtraBold, fontSize = 14.sp
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item.displayName(),
+                            fontWeight = FontWeight.Bold, color = C.text, fontSize = 14.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        Text(item.className ?: "Ученик", color = C.muted, fontSize = 12.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(item.scoreValue(), fontWeight = FontWeight.ExtraBold, color = C.primary, fontSize = 15.sp)
+                        Text("балл", color = C.muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* ---------- Helpers ---------- */
+
+@Composable
+fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = C.text, modifier = Modifier.weight(1f))
+        TextButton(onClick = onAction) { Text(action, color = C.primary, fontWeight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+fun CardBlock(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(Modifier.padding(16.dp), content = content)
+    }
+}
+
+@Composable
+fun StatCard(label: String, value: String, icon: ImageVector, bg: Color, tint: Color, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(bg), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(label, fontSize = 12.sp, color = C.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
+            }
+        }
+    }
+}
+
+@Composable
+fun LessonRow(a: Activity, showTeacher: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.width(54.dp), horizontalAlignment = Alignment.Start) {
+            Text(a.timeStart().ifBlank { "—" }, fontWeight = FontWeight.Bold, color = C.text, fontSize = 14.sp)
+            Text(a.timeEnd(), color = C.muted, fontSize = 11.sp)
+        }
+        Box(Modifier.padding(top = 4.dp).size(8.dp).clip(CircleShape).background(C.primary))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(a.lessonNum()?.let { "$it. " } ?: "", color = C.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(a.title(), fontWeight = FontWeight.SemiBold, color = C.text, fontSize = 14.sp)
+            }
+            val meta = listOfNotNull(a.roomLabel().takeIf { it.isNotBlank() }?.let { "каб. $it" }, a.teacherName().takeIf { showTeacher && it.isNotBlank() }).joinToString(" · ")
+            if (meta.isNotBlank()) Text(meta, color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+            if (!a.homework.isNullOrBlank()) {
+                Text("ДЗ: ${a.homework}", color = C.primary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (a.marks.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { a.marks.forEach { MarkChip(it.display()) } }
+        }
+    }
+}
+
+@Composable
+fun HomeworkRow(hw: HomeworkItem, expanded: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+        Box(Modifier.padding(top = 2.dp).size(36.dp).clip(RoundedCornerShape(10.dp)).background(C.primarySoft), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.MenuBook, null, tint = C.primary, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(hw.subjectTitle(), fontWeight = FontWeight.SemiBold, color = C.text, fontSize = 14.sp)
+            Text(hw.text(), color = C.muted, fontSize = 13.sp, maxLines = if (expanded) 6 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            val due = hw.dueDate().take(10)
+            if (due.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Pill("Сдать: $due", C.amberSoft, Color(0xFFB26A00))
+            }
+        }
+    }
+}
+
+@Composable
+fun MarkChip(value: String) {
+    val v = value.replace(',', '.').toDoubleOrNull()
+    val bg = when {
+        value.isBlank() || value == "—" -> Color(0xFFF3F4F8)
+        v == null -> C.primarySoft
+        v >= 4.5 -> C.greenSoft
+        v >= 3.5 -> C.blueSoft
+        v >= 2.5 -> C.amberSoft
+        else -> C.roseSoft
+    }
+    val fg = when {
+        value.isBlank() || value == "—" -> C.muted
+        v == null -> C.primary
+        v >= 4.5 -> C.green
+        v >= 3.5 -> C.blue
+        v >= 2.5 -> C.amber
+        else -> C.rose
+    }
+    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 8.dp, vertical = 5.dp)) {
+        Text(value.ifBlank { "—" }, color = fg, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+    }
+}
+
+@Composable
+fun Pill(text: String, bg: Color, fg: Color) {
+    Box(Modifier.clip(RoundedCornerShape(999.dp)).background(bg).padding(horizontal = 10.dp, vertical = 5.dp)) {
+        Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun SegChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(999.dp))
+            .background(if (selected) C.primary else Color.White)
+            .border(1.dp, if (selected) C.primary else C.line, RoundedCornerShape(999.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 9.dp)
+    ) {
+        Text(label, color = if (selected) Color.White else C.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun EmptyBox(emoji: String, text: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(emoji, fontSize = 34.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(text, color = C.muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun SkeletonRow() {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFF0F2F7)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFF0F2F7)))
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth(0.35f).height(10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFF5F6FA)))
+        }
+    }
+}
+
+@Composable
+fun DividerLine() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+}
+
+@Composable
+fun Repeat(n: Int, block: @Composable () -> Unit) { repeat(n) { block() } }
