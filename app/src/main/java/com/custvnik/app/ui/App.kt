@@ -71,7 +71,7 @@ fun LoginScreen(initialHost: String, onLogin: (host: String, token: String, cook
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D4CD3))
                         ) {
-                            Icon(Icons.Rounded.Shield, null)
+                            Icon(Icons.Rounded.VerifiedUser, null)
                             Spacer(Modifier.width(10.dp))
                             Text("Войти через Госуслуги", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
