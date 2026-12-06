@@ -190,7 +190,6 @@ data class RatingItem(
         if (parts.isNotEmpty()) return parts.joinToString(" ")
         return name ?: shortName ?: "Ученик"
     }
-    fun bestStudentId(): String? = (studentProfileId ?: studentId ?: contractId ?: id)?.toString()
     fun placeValue(): Int = rank ?: place ?: position ?: 0
     fun scoreValue(): String = averageMark ?: avgMark ?: score ?: points ?: "—"
 }
