@@ -52,7 +52,8 @@ enum class Tab(val label: String, val icon: ImageVector) {
     Schedule("Расписание", Icons.Rounded.CalendarMonth),
     Homework("Домашка", Icons.Rounded.MenuBook),
     Grades("Оценки", Icons.Rounded.BarChart),
-    Rating("Рейтинг", Icons.Rounded.EmojiEvents)
+    Rating("Рейтинг", Icons.Rounded.EmojiEvents),
+    Web("Портал", Icons.Rounded.Language)
 }
 
 @Composable
