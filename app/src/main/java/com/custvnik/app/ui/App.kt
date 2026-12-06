@@ -1,3 +1,113 @@
+package com.custvnik.app.ui
+
+import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.custvnik.app.data.*
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private enum class Tab(val label: String, val icon: ImageVector) {
+    Home("Главная", Icons.Rounded.Home),
+    Schedule("Расписание", Icons.Rounded.CalendarMonth),
+    Homework("Домашка", Icons.Rounded.MenuBook),
+    Grades("Оценки", Icons.Rounded.BarChart),
+    Rating("Рейтинг", Icons.Rounded.EmojiEvents)
+}
+
+@Composable
+fun AppRoot() {
+    val context = LocalContext.current
+    val store = remember { Store(context) }
+    val scope = rememberCoroutineScope()
+
+    val savedToken by store.token.collectAsState(initial = "")
+    val savedCookie by store.cookie.collectAsState(initial = "")
+    val savedHost by store.host.collectAsState(initial = "https://ms-edu.tatar.ru")
+    val savedStudentId by store.studentId.collectAsState(initial = "")
+    val savedName by store.profileName.collectAsState(initial = "")
+
+    var host by remember(savedHost) { mutableStateOf(savedHost) }
+    var token by remember(savedToken) { mutableStateOf(savedToken) }
+    var cookie by remember(savedCookie) { mutableStateOf(savedCookie) }
+    var loggedIn by remember { mutableStateOf(false) }
+    var bootChecked by remember { mutableStateOf(false) }
+
+    LaunchedEffect(savedToken, savedCookie) {
+        if (!bootChecked) {
+            if (savedToken.isNotBlank() || savedCookie.isNotBlank()) {
+                token = savedToken; cookie = savedCookie; host = savedHost
+                loggedIn = true
+            }
+            bootChecked = true
+        }
+    }
+
+    val api = remember(host, token, cookie) { Api(host = host, token = token, cookieHeader = cookie) }
+
+    if (!loggedIn) {
+        LoginScreen(
+            initialHost = host,
+            onLogin = { newHost, newToken, newCookie ->
+                host = newHost; token = newToken; cookie = newCookie
+                scope.launch { store.saveAuth(newToken, newCookie, newHost) }
+                loggedIn = true
+            }
+        )
+    } else {
+        MainShell(
+            api = api,
+            initialStudentId = savedStudentId,
+            initialName = savedName,
+            onLogout = {
+                scope.launch { store.clear() }
+                token = ""; cookie = ""; loggedIn = false
+            },
+            onStudentRemember = { id, name -> scope.launch { store.saveStudent(id, name) } }
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(initialHost: String, onLogin: (host: String, token: String, cookie: String) -> Unit) {
