@@ -47,7 +47,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private enum class Tab(val label: String, val icon: ImageVector) {
+enum class Tab(val label: String, val icon: ImageVector) {
     Home("Главная", Icons.Rounded.Home),
     Schedule("Расписание", Icons.Rounded.CalendarMonth),
     Homework("Домашка", Icons.Rounded.MenuBook),
