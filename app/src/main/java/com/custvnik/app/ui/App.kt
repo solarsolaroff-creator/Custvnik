@@ -486,6 +486,7 @@ fun MainShell(
                                 Tab.Homework -> "Что нужно сделать"
                                 Tab.Grades -> "Успеваемость"
                                 Tab.Rating -> "Лидерборд класса"
+                                Tab.Web -> "Официальный дневник внутри приложения"
                             },
                             fontSize = 13.sp, color = C.muted
                         )
@@ -534,10 +535,14 @@ fun MainShell(
             }
 
             if (state.error != null) {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.roseSoft).padding(12.dp)) {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.roseSoft).padding(12.dp)) {
+                Column {
                     Text(state.error!!, color = C.rose, fontSize = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Если данные не грузятся — откройте вкладку «Портал»: там доступен оригинальный дневник.", color = C.muted, fontSize = 12.sp)
                 }
             }
+        }
 
             AnimatedContent(
                 targetState = tab,
@@ -550,6 +555,7 @@ fun MainShell(
                     Tab.Homework -> HomeworkPage(state)
                     Tab.Grades -> GradesPage(state)
                     Tab.Rating -> RatingPage(state, currentStudent())
+                    Tab.Web -> PortalWebPage(api.host, api.cookieHeader)
                 }
             }
         }
@@ -1104,3 +1110,64 @@ fun DividerLine() {
 
 @Composable
 fun Repeat(n: Int, block: @Composable () -> Unit) { repeat(n) { block() } }
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun PortalWebPage(host: String, cookieHeader: String) {
+    var currentUrl by remember { mutableStateOf("$host/webapi/student/diary") }
+    var loading by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+
+    // sync cookies into WebView cookie manager
+    LaunchedEffect(host, cookieHeader) {
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cookieHeader.split(";").forEach { part ->
+            val trimmed = part.trim()
+            if (trimmed.contains("=")) {
+                cm.setCookie(host, trimmed)
+                cm.setCookie("$host/", trimmed)
+            }
+        }
+        cm.flush()
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        // quick links
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item { SegChip("Главная", currentUrl == "$host/" ) { currentUrl = "$host/" } }
+            item { SegChip("Дневник", currentUrl.contains("diary")) { currentUrl = "$host/webapi/student/diary" } }
+            item { SegChip("Расписание", currentUrl.contains("schedule")) { currentUrl = "$host/webapi/student/diary/schedule" } }
+            item { SegChip("Оценки", currentUrl.contains("marks") || currentUrl.contains("progress")) { currentUrl = "$host/webapi/student/diary/marks" } }
+            item { SegChip("Домашка", currentUrl.contains("homework")) { currentUrl = "$host/webapi/student/diary/homeworks" } }
+        }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = C.primary)
+        AndroidView(
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.databaseEnabled = true
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = false
+                    settings.userAgentString = settings.userAgentString.replace("; wv", "")
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) { loading = true; if (url != null) currentUrl = url }
+                        override fun onPageFinished(view: WebView?, url: String?) { loading = false; if (url != null) currentUrl = url }
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
+                    }
+                    loadUrl(currentUrl)
+                }
+            },
+            update = { view ->
+                if (view.url != currentUrl) view.loadUrl(currentUrl)
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
