@@ -302,6 +302,12 @@ fun LoginWebViewSheet(
                         fontSize = 11.sp, color = C.muted, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
+                TextButton(onClick = {
+                    val cm = CookieManager.getInstance()
+                    val cookies = (cm.getCookie(currentUrl) ?: "") + "; " + (cm.getCookie(host) ?: "")
+                    val cookieToken = Regex("aupd_token=([^;\s]+)").find(cookies)?.groupValues?.get(1) ?: ""
+                    onCaptured(cookieToken, cookies)
+                }) { Text("Готово") }
                 if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = C.primary)
@@ -336,15 +342,13 @@ fun LoginWebViewSheet(
                                         val tokenValue = Regex("\"aupd\"\\s*:\\s*\"([^\"]+)\"").find(cleaned)?.groupValues?.get(1) ?: ""
                                         val authValue = Regex("\"auth\"\\s*:\\s*\"([^\"]+)\"").find(cleaned)?.groupValues?.get(1) ?: ""
                                         val token = tokenValue.ifBlank { authValue }
-                                        val looksLoggedIn = token.isNotBlank() || (cookies.contains("aupd_token") && url?.contains("/login") == false && url?.contains("/sign_in") == false)
-                                        val onPortalHome = url != null && (url == "$host/" || url == "$host" || url.contains("/profile") || (url.contains(host) && !url.contains("/sign_in") && !url.contains("/esia") && !url.contains("/login") && cookies.contains("aupd")))
-                                        if (looksLoggedIn || (onPortalHome && cookies.isNotBlank())) {
-                                            val cookieToken = Regex("aupd_token=([^;]+)").find(cookies)?.groupValues?.get(1) ?: ""
-                                            val finalToken = token.ifBlank { cookieToken }
-                                            if (finalToken.isNotBlank() || cookies.length > 20) {
-                                                captured = true
-                                                onCaptured(finalToken, cookies)
-                                            }
+                                        val cookieToken = Regex("aupd_token=([^;\s]+)").find(cookies)?.groupValues?.get(1) ?: ""
+                                        val finalToken = token.ifBlank { cookieToken }
+                                        val onAuthPage = url?.contains("/sign_in") == true || url?.contains("/login") == true || url?.contains("/esia/") == true
+                                        val hasSession = finalToken.isNotBlank() || cookies.contains("aupd_token") || cookies.contains("session")
+                                        if (hasSession && !onAuthPage) {
+                                            captured = true
+                                            onCaptured(finalToken, cookies)
                                         }
                                     }
                                 }
@@ -373,7 +377,8 @@ data class UiState(
     val homework: List<HomeworkItem> = emptyList(),
     val marks: List<MarksSubject> = emptyList(),
     val rating: List<RatingItem> = emptyList(),
-    val ratingError: String? = null
+    val ratingError: String? = null,
+    val savedName: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -387,7 +392,7 @@ fun MainShell(
 ) {
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(Tab.Home) }
-    var state by remember { mutableStateOf(UiState(selectedStudentId = initialStudentId)) }
+    var state by remember { mutableStateOf(UiState(selectedStudentId = initialStudentId, savedName = initialName)) }
 
     fun currentStudent(): Profile? {
         val id = state.selectedStudentId
@@ -430,7 +435,7 @@ fun MainShell(
                 val students = (p.children + p.profiles).ifEmpty { listOf(p) }
                 val chosen = initialStudentId.ifBlank { students.firstOrNull()?.bestStudentId() ?: p.bestStudentId() ?: "" }
                 val chosenName = students.find { it.bestStudentId() == chosen }?.displayName() ?: p.displayName()
-                state = state.copy(profile = p, students = students, selectedStudentId = chosen, loading = false)
+                state = state.copy(profile = p, students = students, selectedStudentId = chosen, loading = false, savedName = chosenName)
                 onStudentRemember(chosen, chosenName)
                 loadAll(chosen, state.selectedDate)
             }.onFailure { e ->
@@ -555,7 +560,7 @@ fun MainShell(
 fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit) {
     val today = LocalDate.now()
     val fmt = DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
-    val studentName = state.profile?.displayName() ?: "Ученик"
+    val studentName = state.profile?.displayName()?.takeIf { it.isNotBlank() && it != "Ученик" } ?: state.savedName.takeIf { it.isNotBlank() } ?: "Ученик"
     val avg = state.marks.mapNotNull { it.avg().replace(',', '.').toDoubleOrNull() }.let { if (it.isEmpty()) null else it.average() }
     val hwCount = state.homework.count { it.isDone != true }
     val lessonsToday = state.schedule.size
