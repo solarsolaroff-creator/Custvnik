@@ -391,7 +391,7 @@ fun MainShell(
 
     fun currentStudent(): Profile? {
         val id = state.selectedStudentId
-        return state.students.find { (it.studentId?.toString() ?: it.id?.toString()) == id }
+        return state.students.find { it.bestStudentId() == id }
             ?: state.profile
     }
 
@@ -405,6 +405,11 @@ fun MainShell(
             val hw = api.getHomework(studentId, from, to)
             val marks = api.getMarks(studentId, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(1))
             val rating = api.getRating(studentId)
+            val errors = listOfNotNull(
+                sched.exceptionOrNull()?.let { "Расписание: ${it.message}" },
+                hw.exceptionOrNull()?.let { "Домашка: ${it.message}" },
+                marks.exceptionOrNull()?.let { "Оценки: ${it.message}" },
+            )
             state = state.copy(
                 loading = false,
                 schedule = sched.getOrElse { emptyList() },
@@ -412,9 +417,7 @@ fun MainShell(
                 marks = marks.getOrElse { emptyList() },
                 rating = rating.getOrElse { emptyList() },
                 ratingError = rating.exceptionOrNull()?.message,
-                error = listOfNotNull(
-                    sched.exceptionOrNull()?.let { "Расписание: ${it.message}" }.takeIf { sched.isFailure && hw.isFailure && marks.isFailure },
-                ).firstOrNull()
+                error = if (errors.isNotEmpty()) errors.joinToString("\n") else null
             )
         }
     }
@@ -425,14 +428,15 @@ fun MainShell(
             val res = api.getProfile()
             res.onSuccess { p ->
                 val students = (p.children + p.profiles).ifEmpty { listOf(p) }
-                val chosen = initialStudentId.ifBlank { (students.firstOrNull()?.studentId ?: students.firstOrNull()?.id ?: p.studentId ?: p.id)?.toString() ?: "" }
-                val chosenName = students.find { (it.studentId?.toString() ?: it.id?.toString()) == chosen }?.displayName() ?: p.displayName()
+                val chosen = initialStudentId.ifBlank { students.firstOrNull()?.bestStudentId() ?: p.bestStudentId() ?: "" }
+                val chosenName = students.find { it.bestStudentId() == chosen }?.displayName() ?: p.displayName()
                 state = state.copy(profile = p, students = students, selectedStudentId = chosen, loading = false)
                 onStudentRemember(chosen, chosenName)
                 loadAll(chosen, state.selectedDate)
             }.onFailure { e ->
-                // still allow app to work with manual student id
-                state = state.copy(loading = false, error = "Не удалось загрузить профиль: ${e.message}")
+                val fallback = state.selectedStudentId
+                state = state.copy(loading = false, error = "Профиль: ${e.message}")
+                if (fallback.isNotBlank()) loadAll(fallback, state.selectedDate)
             }
         }
     }
@@ -505,7 +509,7 @@ fun MainShell(
                     modifier = Modifier.padding(bottom = 8.dp)
                 ) {
                     items(state.students) { s ->
-                        val id = (s.studentId ?: s.id)?.toString() ?: ""
+                        val id = s.bestStudentId() ?: ""
                         val selected = id == state.selectedStudentId
                         FilterChip(
                             selected = selected,

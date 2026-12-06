@@ -34,10 +34,14 @@ class Api(
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36")
             .header("X-Requested-With", "XMLHttpRequest")
             .header("Referer", "$host/")
-        if (token.isNotBlank()) {
-            b.header("Authorization", "Bearer $token")
-            b.header("Aupd-Token", token)
-            b.header("X-Mes-Subsystem", "familyweb")
+            .header("Origin", host)
+        val t = token.ifBlank { Regex("aupd_token=([^;]+)").find(cookieHeader)?.groupValues?.get(1) ?: "" }
+        if (t.isNotBlank()) {
+            b.header("Authorization", "Bearer $t")
+            b.header("Aupd-Token", t)
+            b.header("aupd-token", t)
+            b.header("X-Mes-Subsystem", "familymp")
+            b.header("x-mes-subsystem", "familymp")
         }
         if (cookieHeader.isNotBlank()) b.header("Cookie", cookieHeader)
         return b
@@ -55,7 +59,13 @@ class Api(
     }
 
     suspend fun getProfile(): Result<Profile> = withContext(Dispatchers.IO) {
-        val candidates = listOf("/api/family/web/v1/profile", "/v3/userinfo", "/v1/sudir/user/info")
+        val candidates = listOf(
+            "/api/family/web/v1/profile",
+            "/api/family/web/v1/profile?with_children=true",
+            "/v3/userinfo",
+            "/v1/sudir/user/info",
+            "/api/ej/partner/v1/user/profile"
+        )
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
@@ -155,8 +165,10 @@ class Api(
         val t = to.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val candidates = listOf(
             "/api/family/web/v1/marks?student_id=$studentId&from=$f&to=$t",
-            "/api/ej/report/family/v1/progress/grades?student_profile_id=$studentId",
-            "/api/family/web/v1/programs/parallel_curriculum/grades?student_id=$studentId"
+            "/api/ej/report/family/v1/progress/grades?student_profile_id=$studentId&from=$f&to=$t",
+            "/api/ej/report/family/v1/progress/json?student_profile_id=$studentId&from=$f&to=$t",
+            "/api/family/web/v1/programs/parallel_curriculum/grades?student_id=$studentId",
+            "/api/ej/mark/family/v1/marks?student_profile_id=$studentId&from=$f&to=$t"
         )
         var lastErr: Throwable? = null
         for (p in candidates) {
@@ -194,8 +206,11 @@ class Api(
     suspend fun getRating(studentId: String): Result<List<RatingItem>> = withContext(Dispatchers.IO) {
         val candidates = listOf(
             "/api/ej/rating/v1/rank?student_id=$studentId",
+            "/api/ej/rating/v1/rank/ranks?student_profile_id=$studentId",
             "/api/family/web/v1/rating?student_id=$studentId",
-            "/api/ej/rating/v1/contest?student_profile_id=$studentId"
+            "/api/family/web/v1/rating?student_profile_id=$studentId",
+            "/api/ej/rating/v1/contest?student_profile_id=$studentId",
+            "/api/ej/rating/v1/contest/my?student_profile_id=$studentId"
         )
         var lastErr: Throwable? = null
         for (p in candidates) {

@@ -8,7 +8,10 @@ import kotlinx.serialization.json.JsonElement
 data class Profile(
     val id: Long? = null,
     @SerialName("student_id") val studentId: Long? = null,
+    @SerialName("student_profile_id") val studentProfileId: Long? = null,
     @SerialName("user_id") val userId: Long? = null,
+    @SerialName("contract_id") val contractId: Long? = null,
+    @SerialName("contingent_guid") val contingentGuid: String? = null,
     @SerialName("first_name") val firstName: String? = null,
     @SerialName("last_name") val lastName: String? = null,
     @SerialName("middle_name") val middleName: String? = null,
@@ -19,6 +22,7 @@ data class Profile(
     val school: School? = null,
     @SerialName("school_name") val schoolName: String? = null,
     @SerialName("class_name") val className: String? = null,
+    @SerialName("class_unit_name") val classUnitName: String? = null,
     val children: List<Profile> = emptyList(),
     val profiles: List<Profile> = emptyList()
 ) {
@@ -27,6 +31,7 @@ data class Profile(
         if (parts.isNotEmpty()) return parts.joinToString(" ")
         return name ?: shortName ?: "Ученик"
     }
+    fun bestStudentId(): String? = (studentProfileId ?: studentId ?: contractId ?: id)?.toString()
     fun initials(): String {
         val p = displayName().trim().split(" ").filter { it.isNotBlank() }
         return when { p.size >= 2 -> "${p[0].first()}${p[1].first()}".uppercase(); p.isNotEmpty() -> p[0].take(2).uppercase(); else -> "У" }
@@ -185,6 +190,7 @@ data class RatingItem(
         if (parts.isNotEmpty()) return parts.joinToString(" ")
         return name ?: shortName ?: "Ученик"
     }
+    fun bestStudentId(): String? = (studentProfileId ?: studentId ?: contractId ?: id)?.toString()
     fun placeValue(): Int = rank ?: place ?: position ?: 0
     fun scoreValue(): String = averageMark ?: avgMark ?: score ?: points ?: "—"
 }
