@@ -40,6 +40,7 @@ class Api(
     var webFetch: (suspend (String) -> Result<String>)? = null,
     var cookieProvider: (() -> String)? = null
 ) {
+    var extraIds: List<String> = emptyList()
     val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true; explicitNulls = false }
 
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -181,6 +182,16 @@ class Api(
             ApiDebug.log("PROBE ERR /v3/userinfo -> ${info.exceptionOrNull()?.message}")
         }
         val uid = userId ?: "1834678"
+        val ids = linkedSetOf(uid)
+        val liveCookieForIds = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
+        val tForIds = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookieForIds)?.groupValues?.get(1) ?: "" }
+        if (tForIds.isNotBlank()) {
+            val payload = decodeJwtPayload(tForIds)
+            if (payload != null) {
+                Regex("\"(msh|sub|person_id|personId|profile_id|profileId|student_profile_id|studentProfileId)\"\s*:\s*\"?([0-9a-fA-F-]{6,})\"?").findAll(payload).forEach { m -> ids.add(m.groupValues[2]) }
+            }
+        }
+        extraIds = ids.toList()
         val today = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
         val probes = listOf(
             "/v1/sudir/user/info",
@@ -269,21 +280,26 @@ class Api(
         Result.failure(lastErr ?: IllegalStateException("Профиль не найден"))
     }
 
+    private fun idsFor(studentId: String): List<String> = (listOf(studentId) + extraIds).filter { it.isNotBlank() && it != "0" }.distinct()
+
     suspend fun getSchedule(studentId: String, date: LocalDate): Result<List<Activity>> = withContext(Dispatchers.IO) {
         val d = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val candidates = listOf(
-            "/api/eventcalendar/v1/api/events?person_ids=$studentId&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
-            "/api/family/web/v1/schedule?student_id=$studentId&date=$d",
-            "/api/family/web/v1/schedule?student_profile_id=$studentId&date=$d",
-            "/api/family/web/v1/schedule?student_id=$studentId&date_from=$d&date_to=$d",
-            "/api/family/web/v1/schedule?student_profile_id=$studentId&date_from=$d&date_to=$d",
-            "/api/family/web/v1/schedule/short?student_id=$studentId&dates=$d",
-            "/api/family/web/v1/schedule/short?student_profile_id=$studentId&dates=$d",
-            "/api/family/web/v1/schedule/short?person_ids=$studentId&dates=$d",
-            "/api/ej/partner/v1/schedule?student_profile_id=$studentId&date=$d",
-            "/api/ej/partner/v1/schedule?person_id=$studentId&date=$d",
-            "/api/ej/partner/v1/schedule/short?student_profile_id=$studentId&dates=$d"
-        )
+        val candidates = mutableListOf<String>()
+        for (sid in idsFor(studentId)) {
+            candidates += listOf(
+                "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
+                "/api/family/web/v1/schedule?student_id=$sid&date=$d",
+                "/api/family/web/v1/schedule?student_profile_id=$sid&date=$d",
+                "/api/family/web/v1/schedule?student_id=$sid&date_from=$d&date_to=$d",
+                "/api/family/web/v1/schedule?student_profile_id=$sid&date_from=$d&date_to=$d",
+                "/api/family/web/v1/schedule/short?student_id=$sid&dates=$d",
+                "/api/family/web/v1/schedule/short?student_profile_id=$sid&dates=$d",
+                "/api/family/web/v1/schedule/short?person_ids=$sid&dates=$d",
+                "/api/ej/partner/v1/schedule?student_profile_id=$sid&date=$d",
+                "/api/ej/partner/v1/schedule?person_id=$sid&date=$d",
+                "/api/ej/partner/v1/schedule/short?student_profile_id=$sid&dates=$d"
+            )
+        }
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
@@ -321,18 +337,21 @@ class Api(
     suspend fun getHomework(studentId: String, from: LocalDate, to: LocalDate): Result<List<HomeworkItem>> = withContext(Dispatchers.IO) {
         val f = from.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val t = to.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val candidates = listOf(
-            "/api/family/web/v1/homeworks?from=$f&to=$t&student_id=$studentId",
-            "/api/family/web/v1/homeworks?from=$f&to=$t&student_profile_id=$studentId",
-            "/api/family/web/v1/homeworks?student_id=$studentId&date_from=$f&date_to=$t",
-            "/api/family/web/v1/homeworks?student_profile_id=$studentId&date_from=$f&date_to=$t",
-            "/api/family/web/v1/homeworks/short?student_id=$studentId&from=$f&to=$t",
-            "/api/family/web/v1/homeworks/short?student_profile_id=$studentId&from=$f&to=$t",
-            "/api/family/web/v1/homeworks?person_ids=$studentId&begin_prepared_date=$f&end_prepared_date=$t",
-            "/api/ej/partner/v1/homeworks?student_profile_id=$studentId&from=$f&to=$t",
-            "/api/ej/partner/v1/homeworks?person_id=$studentId&from=$f&to=$t",
-            "/api/eventcalendar/v1/api/events?person_ids=$studentId&begin_date=$f&end_date=$t&expand=homework,marks"
-        )
+        val candidates = mutableListOf<String>()
+        for (sid in idsFor(studentId)) {
+            candidates += listOf(
+                "/api/family/web/v1/homeworks?from=$f&to=$t&student_id=$sid",
+                "/api/family/web/v1/homeworks?from=$f&to=$t&student_profile_id=$sid",
+                "/api/family/web/v1/homeworks?student_id=$sid&date_from=$f&date_to=$t",
+                "/api/family/web/v1/homeworks?student_profile_id=$sid&date_from=$f&date_to=$t",
+                "/api/family/web/v1/homeworks/short?student_id=$sid&from=$f&to=$t",
+                "/api/family/web/v1/homeworks/short?student_profile_id=$sid&from=$f&to=$t",
+                "/api/family/web/v1/homeworks?person_ids=$sid&begin_prepared_date=$f&end_prepared_date=$t",
+                "/api/ej/partner/v1/homeworks?student_profile_id=$sid&from=$f&to=$t",
+                "/api/ej/partner/v1/homeworks?person_id=$sid&from=$f&to=$t",
+                "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$f&end_date=$t&expand=homework,marks"
+            )
+        }
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
@@ -394,18 +413,21 @@ class Api(
     suspend fun getMarks(studentId: String, from: LocalDate, to: LocalDate): Result<List<MarksSubject>> = withContext(Dispatchers.IO) {
         val f = from.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val t = to.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val candidates = listOf(
-            "/api/family/web/v1/marks?student_id=$studentId&from=$f&to=$t",
-            "/api/family/web/v1/marks?student_profile_id=$studentId&from=$f&to=$t",
-            "/api/ej/report/family/v1/progress/grades?student_profile_id=$studentId&from=$f&to=$t",
-            "/api/ej/report/family/v1/progress/json?student_profile_id=$studentId&from=$f&to=$t",
-            "/api/family/web/v1/programs/parallel_curriculum/grades?student_id=$studentId",
-            "/api/ej/mark/family/v1/marks?student_profile_id=$studentId&from=$f&to=$t",
-            "/api/mark/family/v1/marks?student_profile_id=$studentId&from=$f&to=$t",
-            "/api/ej/partner/v1/marks?student_profile_id=$studentId&from=$f&to=$t",
-            "/api/ej/partner/v1/marks?person_id=$studentId&from=$f&to=$t",
-            "/api/eventcalendar/v1/api/events?person_ids=$studentId&begin_date=$f&end_date=$t&expand=marks,homework"
-        )
+        val candidates = mutableListOf<String>()
+        for (sid in idsFor(studentId)) {
+            candidates += listOf(
+                "/api/family/web/v1/marks?student_id=$sid&from=$f&to=$t",
+                "/api/family/web/v1/marks?student_profile_id=$sid&from=$f&to=$t",
+                "/api/ej/report/family/v1/progress/grades?student_profile_id=$sid&from=$f&to=$t",
+                "/api/ej/report/family/v1/progress/json?student_profile_id=$sid&from=$f&to=$t",
+                "/api/family/web/v1/programs/parallel_curriculum/grades?student_id=$sid",
+                "/api/ej/mark/family/v1/marks?student_profile_id=$sid&from=$f&to=$t",
+                "/api/mark/family/v1/marks?student_profile_id=$sid&from=$f&to=$t",
+                "/api/ej/partner/v1/marks?student_profile_id=$sid&from=$f&to=$t",
+                "/api/ej/partner/v1/marks?person_id=$sid&from=$f&to=$t",
+                "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$f&end_date=$t&expand=marks,homework"
+            )
+        }
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
@@ -441,17 +463,20 @@ class Api(
 
     suspend fun getRating(studentId: String): Result<List<RatingItem>> = withContext(Dispatchers.IO) {
         val d = java.time.LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val candidates = listOf(
-            "/api/ej/rating/v1/rank/rank?personId=$studentId&date=$d",
-            "/api/ej/rating/v1/rank/ranks?personId=$studentId&date=$d",
-            "/api/ej/rating/v1/rank?student_id=$studentId&date=$d",
-            "/api/ej/rating/v1/rank?person_id=$studentId&date=$d",
-            "/api/ej/rating/v1/rank/ranks?student_profile_id=$studentId&date=$d",
-            "/api/family/web/v1/rating?student_id=$studentId",
-            "/api/family/web/v1/rating?student_profile_id=$studentId",
-            "/api/ej/rating/v1/contest?student_profile_id=$studentId",
-            "/api/ej/rating/v1/contest/my?student_profile_id=$studentId"
-        )
+        val candidates = mutableListOf<String>()
+        for (sid in idsFor(studentId)) {
+            candidates += listOf(
+                "/api/ej/rating/v1/rank/rank?personId=$sid&date=$d",
+                "/api/ej/rating/v1/rank/ranks?personId=$sid&date=$d",
+                "/api/ej/rating/v1/rank?student_id=$sid&date=$d",
+                "/api/ej/rating/v1/rank?person_id=$sid&date=$d",
+                "/api/ej/rating/v1/rank/ranks?student_profile_id=$sid&date=$d",
+                "/api/family/web/v1/rating?student_id=$sid",
+                "/api/family/web/v1/rating?student_profile_id=$sid",
+                "/api/ej/rating/v1/contest?student_profile_id=$sid",
+                "/api/ej/rating/v1/contest/my?student_profile_id=$sid"
+            )
+        }
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
