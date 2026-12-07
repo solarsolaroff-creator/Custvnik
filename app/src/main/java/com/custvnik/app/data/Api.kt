@@ -16,21 +16,20 @@ import java.util.concurrent.TimeUnit
 
 object ApiDebug {
     val lines = ArrayDeque<String>()
-    @Volatile var pinned: String = ""
     fun log(s: String) {
         synchronized(lines) {
             lines.addLast(s)
             while (lines.size > 500) lines.removeFirst()
         }
     }
-    fun setPinned(s: String) { pinned = s }
     fun dump(): String = synchronized(lines) {
         val body = lines.joinToString("\n")
-        val important = lines.filter { it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("SPA_URL") || it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") || it.startsWith("WF ERR /api/family") || it.startsWith("PROBE OK /v3/userinfo") }
-            .distinct()
-            .takeLast(20)
-            .joinToString("\n")
-        if (important.isBlank()) body else "=== SUMMARY (важное сверху) ===\n$important\n=== FULL LOG ===\n$body"
+        val important = lines.filter {
+            it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("SPA_URL") ||
+            it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") ||
+            it.startsWith("PROBE OK /v3/userinfo")
+        }.distinct().takeLast(20).joinToString("\n")
+        if (important.isBlank()) body else "=== SUMMARY (важное сверху) ===\n" + important + "\n=== FULL LOG ===\n" + body
     }
 }
 
