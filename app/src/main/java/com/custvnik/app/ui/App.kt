@@ -64,6 +64,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 
+class JsBridge {
+    val pending = ConcurrentHashMap<String, ((Result<String>) -> Unit)>()
+    @JavascriptInterface
+    fun onOk(id: String, body: String) { pending.remove(id)?.invoke(Result.success(body)) }
+    @JavascriptInterface
+    fun onErr(id: String, err: String) { pending.remove(id)?.invoke(Result.failure(RuntimeException(err))) }
+}
+
 fun applyAppIcon(context: Context, icon: String) {
     try {
         val pm = context.packageManager
@@ -501,6 +509,8 @@ fun MainShell(
     fun loadProfile() {
         scope.launch {
             state = state.copy(loading = true, error = null)
+            // probe useful endpoints for diagnostics
+            api.probeSession()
             val res = api.getProfile()
             res.onSuccess { p ->
                 val students = (p.children + p.profiles).ifEmpty { listOf(p) }

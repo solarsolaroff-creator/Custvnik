@@ -121,6 +121,22 @@ class Api(
         }
     }
 
+    suspend fun probeSession() {
+        val probes = listOf(
+            "/v3/userinfo",
+            "/v1/sudir/user/info",
+            "/v1/user/childrens?timeout=20",
+            "/api/family/web/v1/person-details"
+        )
+        for (p in probes) {
+            val r = getRaw(p)
+            val body = r.getOrNull() ?: ""
+            if (r.isSuccess) {
+                ApiDebug.log("PROBE OK $p -> ${body.take(120).replace("\n"," ")}")
+            }
+        }
+    }
+
     suspend fun getProfile(): Result<Profile> = withContext(Dispatchers.IO) {
         val candidates = listOf(
             "/api/family/web/v1/profile",
