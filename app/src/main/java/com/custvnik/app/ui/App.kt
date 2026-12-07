@@ -81,15 +81,15 @@ fun AppRoot() {
     val store = remember { Store(context) }
     val scope = rememberCoroutineScope()
 
-    val savedToken by store.token.collectAsState(initial = "")
-    val savedCookie by store.cookie.collectAsState(initial = "")
-    val savedHost by store.host.collectAsState(initial = "https://ms-edu.tatar.ru")
+    val savedToken by store.token.collectAsState(initial = null)
+    val savedCookie by store.cookie.collectAsState(initial = null)
+    val savedHost by store.host.collectAsState(initial = null)
     val savedStudentId by store.studentId.collectAsState(initial = "")
     val savedName by store.profileName.collectAsState(initial = "")
 
-    var host by remember(savedHost) { mutableStateOf(savedHost) }
-    var token by remember(savedToken) { mutableStateOf(savedToken) }
-    var cookie by remember(savedCookie) { mutableStateOf(savedCookie) }
+    var host by remember { mutableStateOf("https://ms-edu.tatar.ru") }
+    var token by remember { mutableStateOf("") }
+    var cookie by remember { mutableStateOf("") }
     var loggedIn by remember { mutableStateOf(false) }
     var bootChecked by remember { mutableStateOf(false) }
 
