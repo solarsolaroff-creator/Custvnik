@@ -122,21 +122,41 @@ class Api(
     }
 
     suspend fun probeSession() {
-        val probes = listOf(
+        val probes = mutableListOf(
             "/v3/userinfo",
             "/v1/sudir/user/info",
             "/v1/user/childrens?timeout=20",
             "/v1/user/childrens",
+            "/v1/roles/allGlobal/1834678",
             "/api/family/web/v1/person-details",
             "/api/family/web/v1/profile"
         )
-        for (p in probes) {
+        var userId: String? = null
+        for (p in probes.toList()) {
             val r = getRaw(p)
             val body = r.getOrNull() ?: ""
             if (r.isSuccess) {
-                ApiDebug.log("PROBE OK $p -> ${body.take(200).replace("\n"," ")}")
+                ApiDebug.log("PROBE OK $p -> ${body.take(250).replace("\n"," ")}")
+                if (p.contains("userinfo") && userId == null) {
+                    val m = Regex("\"userId\"\\s*:\\s*(\\d+)").find(body)
+                    userId = m?.groupValues?.get(1)
+                }
             } else {
                 ApiDebug.log("PROBE ERR $p -> ${r.exceptionOrNull()?.message}")
+            }
+        }
+        val uid = userId
+        if (uid != null) {
+            val more = listOf(
+                "/v1/roles/allGlobal/$uid",
+                "/v1/user/childrens?sso_id=$uid&timeout=20",
+                "/api/family/web/v1/profile?user_id=$uid"
+            )
+            for (p in more) {
+                val r = getRaw(p)
+                val body = r.getOrNull() ?: ""
+                if (r.isSuccess) ApiDebug.log("PROBE OK $p -> ${body.take(250).replace("\n"," ")}")
+                else ApiDebug.log("PROBE ERR $p -> ${r.exceptionOrNull()?.message}")
             }
         }
     }
@@ -154,9 +174,20 @@ class Api(
             val r = getRaw(p)
             if (r.isSuccess) {
                 val body = r.getOrNull()!!
-                runCatching { json.decodeFromString<Profile>(body) }.onSuccess { return@withContext Result.success(it) }
+                runCatching { json.decodeFromString<Profile>(body) }.onSuccess { if (it.displayName() != "Ученик" || it.id != null || it.userId != null) return@withContext Result.success(it) }
                 runCatching {
                     val obj = json.parseToJsonElement(body).jsonObject
+                    // v3/userinfo shape
+                    val info = obj["info"]?.let { if (it is JsonObject) it else null }
+                    val userId = obj["userId"]?.toString()?.replace("\"", "")?.toLongOrNull()
+                    if (info != null) {
+                        val first = info["FirstName"]?.toString()?.trim('"') ?: info["first_name"]?.toString()?.trim('"')
+                        val last = info["LastName"]?.toString()?.trim('"') ?: info["last_name"]?.toString()?.trim('"')
+                        val middle = info["MiddleName"]?.toString()?.trim('"') ?: info["middle_name"]?.toString()?.trim('"')
+                        if (first != null || last != null || userId != null) {
+                            return@withContext Result.success(Profile(id=userId, userId=userId, firstName=first, lastName=last, middleName=middle))
+                        }
+                    }
                     val inner = obj["profile"] ?: obj["data"] ?: obj["user"] ?: obj["student"]
                     if (inner is JsonObject) json.decodeFromJsonElement(Profile.serializer(), inner) else null
                 }.onSuccess { if (it != null) return@withContext Result.success(it) }
