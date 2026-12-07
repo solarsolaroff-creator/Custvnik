@@ -30,6 +30,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -1353,8 +1354,10 @@ fun SettingsSheet(
             }
             if (showDiag) {
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF5F6FA)).padding(12.dp)) {
-                    Text(ApiDebug.dump().ifBlank { "Пока нет данных. Нажмите «Обновить» на главном экране." }, fontSize = 11.sp, color = C.muted)
+                SelectionContainer {
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF5F6FA)).padding(12.dp)) {
+                        Text(ApiDebug.dump().ifBlank { "Пока нет данных. Нажмите «Обновить» на главном экране." }, fontSize = 11.sp, color = C.muted)
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))

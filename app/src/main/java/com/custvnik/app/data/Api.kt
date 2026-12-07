@@ -19,7 +19,7 @@ object ApiDebug {
     fun log(s: String) {
         synchronized(lines) {
             lines.addLast(s)
-            while (lines.size > 60) lines.removeFirst()
+            while (lines.size > 120) lines.removeFirst()
         }
     }
     fun dump(): String = synchronized(lines) { lines.joinToString("\n") }
@@ -126,13 +126,17 @@ class Api(
             "/v3/userinfo",
             "/v1/sudir/user/info",
             "/v1/user/childrens?timeout=20",
-            "/api/family/web/v1/person-details"
+            "/v1/user/childrens",
+            "/api/family/web/v1/person-details",
+            "/api/family/web/v1/profile"
         )
         for (p in probes) {
             val r = getRaw(p)
             val body = r.getOrNull() ?: ""
             if (r.isSuccess) {
-                ApiDebug.log("PROBE OK $p -> ${body.take(120).replace("\n"," ")}")
+                ApiDebug.log("PROBE OK $p -> ${body.take(200).replace("\n"," ")}")
+            } else {
+                ApiDebug.log("PROBE ERR $p -> ${r.exceptionOrNull()?.message}")
             }
         }
     }
