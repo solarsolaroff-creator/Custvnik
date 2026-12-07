@@ -25,10 +25,10 @@ object ApiDebug {
     fun dump(): String = synchronized(lines) {
         val body = lines.joinToString("\n")
         val important = lines.filter {
-            it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("SPA_URL") ||
+            it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("LS_IDS") || it.startsWith("SPA_URL") ||
             it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") ||
             it.startsWith("PROBE OK /v3/userinfo")
-        }.distinct().takeLast(20).joinToString("\n")
+        }.distinct().takeLast(30).joinToString("\n")
         if (important.isBlank()) body else "=== SUMMARY (важное сверху) ===\n" + important + "\n=== FULL LOG ===\n" + body
     }
 }
