@@ -1175,6 +1175,8 @@ fun PortalWebPage(host: String, cookieHeader: String) {
     var currentUrl by remember { mutableStateOf("$host/webapi/student/diary") }
     var loading by remember { mutableStateOf(true) }
     val context = LocalContext.current
+    val store = remember { Store(context) }
+    val scope = rememberCoroutineScope()
 
     // sync cookies into WebView cookie manager
     LaunchedEffect(host, cookieHeader) {
@@ -1216,7 +1218,19 @@ fun PortalWebPage(host: String, cookieHeader: String) {
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) { loading = true; if (url != null) currentUrl = url }
-                        override fun onPageFinished(view: WebView?, url: String?) { loading = false; if (url != null) currentUrl = url }
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            loading = false
+                            if (url != null) currentUrl = url
+                            // save fresh cookies for native API
+                            try {
+                                val cm = CookieManager.getInstance()
+                                val cookies = (cm.getCookie(url) ?: "") + "; " + (cm.getCookie(host) ?: "")
+                                val token = Regex("aupd_token=([^;\\s]+)").find(cookies)?.groupValues?.get(1) ?: ""
+                                if (cookies.length > 10) {
+                                    scope.launch { store.saveAuth(token, cookies, host) }
+                                }
+                            } catch (_: Throwable) {}
+                        }
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
                     }
                     loadUrl(currentUrl)
