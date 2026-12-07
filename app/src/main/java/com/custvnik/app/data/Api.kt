@@ -188,7 +188,7 @@ class Api(
         if (tForIds.isNotBlank()) {
             val payload = decodeJwtPayload(tForIds)
             if (payload != null) {
-                Regex("\"(msh|sub|person_id|personId|profile_id|profileId|student_profile_id|studentProfileId)\"\s*:\s*\"?([0-9a-fA-F-]{6,})\"?").findAll(payload).forEach { m -> ids.add(m.groupValues[2]) }
+                Regex("\"(msh|sub|person_id|personId|profile_id|profileId|student_profile_id|studentProfileId)\"\\s*:\\s*\"?([0-9a-fA-F-]{6,})\"?").findAll(payload).forEach { m -> ids.add(m.groupValues[2]) }
             }
         }
         extraIds = ids.toList()
