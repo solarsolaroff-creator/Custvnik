@@ -1251,8 +1251,8 @@ fun PortalWebPage(host: String, cookieHeader: String) {
                                 })()""") { raw ->
                                     try {
                                         val text = raw?.replace("\\n"," ")?.replace("\"","") ?: ""
-                                        val m = Regex("last_?name\"?\s*[:=]\s*\"?([А-ЯЁA-Za-z-]{2,})").find(text)
-                                        val f = Regex("first_?name\"?\s*[:=]\s*\"?([А-ЯЁA-Za-z-]{2,})").find(text)
+                                        val m = Regex("last_?name\"?\\s*[:=]\\s*\"?([А-ЯЁA-Za-z-]{2,})").find(text)
+                                        val f = Regex("first_?name\"?\\s*[:=]\\s*\"?([А-ЯЁA-Za-z-]{2,})").find(text)
                                         val name = listOfNotNull(m?.groupValues?.get(1), f?.groupValues?.get(1)).joinToString(" ")
                                         if (name.length > 4) {
                                             scope.launch { store.saveName(name) }
