@@ -72,6 +72,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 
 
 class JsBridge {
@@ -625,6 +627,16 @@ fun MainShell(
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 view?.evaluateJavascript(sniff, null)
                                 webReady.value = true
+                                // dump real API requests made by the SPA
+                                view?.evaluateJavascript("(function(){try{var r=performance.getEntriesByType('resource').map(function(e){return e.name;}).filter(function(u){return u.indexOf('mc.yandex')<0 && u.indexOf('google')<0 && u.indexOf('favicon')<0 && (u.indexOf('/api/')>=0||u.indexOf('/v1/')>=0||u.indexOf('/v2/')>=0||u.indexOf('/v3/')>=0||u.indexOf('webapi')>=0||u.indexOf('diary')>=0||u.indexOf('schedule')>=0||u.indexOf('homework')>=0||u.indexOf('mark')>=0||u.indexOf('lesson')>=0||u.indexOf('rating')>=0);}); return JSON.stringify(r.slice(0,60));}catch(e){return '[]';}})();") { raw ->
+                                    val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "[]"
+                                    ApiDebug.log("SPA_RES $cleaned")
+                                }
+                                // also try to capture global state keys
+                                view?.evaluateJavascript("(function(){try{var keys=[]; for(var k in window){ if(k.toLowerCase().indexOf('state')>=0||k.toLowerCase().indexOf('initial')>=0||k==='__NEXT_DATA__') keys.push(k); } return JSON.stringify(keys).slice(0,500);}catch(e){return '[]';}})();") { raw ->
+                                    val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "[]"
+                                    ApiDebug.log("SPA_KEYS $cleaned")
+                                }
                             }
                         }
                         hiddenWebView.value = this
@@ -1487,6 +1499,21 @@ fun SettingsSheet(
                 Text(if (showDiag) "Скрыть диагностику" else "Диагностика")
             }
             if (showDiag) {
+                val clipboard = LocalClipboardManager.current
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { clipboard.setText(AnnotatedString(ApiDebug.dump())) }, modifier = Modifier.weight(1f)) {
+                        Text("Копировать")
+                    }
+                    OutlinedButton(onClick = {
+                        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+                        val f = File(dir, "diagnostics.txt")
+                        f.writeText(ApiDebug.dump())
+                        updateStatus = "Лог сохранён: ${f.absolutePath}"
+                    }, modifier = Modifier.weight(1f)) {
+                        Text("Сохранить")
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 SelectionContainer {
                     Box(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF5F6FA)).padding(12.dp).verticalScroll(rememberScrollState())) {
