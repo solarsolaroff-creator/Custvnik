@@ -19,7 +19,7 @@ object ApiDebug {
     fun log(s: String) {
         synchronized(lines) {
             lines.addLast(s)
-            while (lines.size > 120) lines.removeFirst()
+            while (lines.size > 500) lines.removeFirst()
         }
     }
     fun dump(): String = synchronized(lines) { lines.joinToString("\n") }
@@ -68,7 +68,8 @@ class Api(
         val wf = webFetch
         if (wf != null) {
             val r = wf(path)
-            if (r.isSuccess) return r
+            if (r.isSuccess) { ApiDebug.log("WF OK $path"); return r }
+            else ApiDebug.log("WF ERR $path -> ${r.exceptionOrNull()?.message?.take(120)}")
         }
         return withContext(Dispatchers.IO) {
             runCatching {
@@ -190,6 +191,7 @@ class Api(
                 ApiDebug.log("PROBE ERR $p -> ${r.exceptionOrNull()?.message?.take(140)}")
             }
         }
+        ApiDebug.log("=== PROBE DONE uid=$uid ===")
     }
 
     suspend fun getProfile(): Result<Profile> = withContext(Dispatchers.IO) {

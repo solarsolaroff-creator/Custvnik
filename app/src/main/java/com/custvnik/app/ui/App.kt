@@ -627,16 +627,22 @@ fun MainShell(
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 view?.evaluateJavascript(sniff, null)
                                 webReady.value = true
-                                // dump real API requests made by the SPA
-                                view?.evaluateJavascript("(function(){try{var r=performance.getEntriesByType('resource').map(function(e){return e.name;}).filter(function(u){return u.indexOf('mc.yandex')<0 && u.indexOf('google')<0 && u.indexOf('favicon')<0 && (u.indexOf('/api/')>=0||u.indexOf('/v1/')>=0||u.indexOf('/v2/')>=0||u.indexOf('/v3/')>=0||u.indexOf('webapi')>=0||u.indexOf('diary')>=0||u.indexOf('schedule')>=0||u.indexOf('homework')>=0||u.indexOf('mark')>=0||u.indexOf('lesson')>=0||u.indexOf('rating')>=0);}); return JSON.stringify(r.slice(0,60));}catch(e){return '[]';}})();") { raw ->
-                                    val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "[]"
-                                    ApiDebug.log("SPA_RES $cleaned")
+                                fun dumpSpa() {
+                                    view?.evaluateJavascript("(function(){try{var r=performance.getEntriesByType('resource').map(function(e){return e.name;}).filter(function(u){return u.indexOf('mc.yandex')<0 && u.indexOf('google')<0 && u.indexOf('favicon')<0 && (u.indexOf('/api/')>=0||u.indexOf('/v1/')>=0||u.indexOf('/v2/')>=0||u.indexOf('/v3/')>=0||u.indexOf('webapi')>=0||u.indexOf('diary')>=0||u.indexOf('schedule')>=0||u.indexOf('homework')>=0||u.indexOf('mark')>=0||u.indexOf('lesson')>=0||u.indexOf('rating')>=0||u.indexOf('person')>=0||u.indexOf('student')>=0||u.indexOf('profile')>=0||u.indexOf('children')>=0);}); return JSON.stringify(r.slice(0,80));}catch(e){return '[]';}})();") { raw ->
+                                        val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "[]"
+                                        ApiDebug.log("SPA_RES $cleaned")
+                                    }
+                                    view?.evaluateJavascript("(function(){try{var keys=[]; for(var k in window){ if(k.toLowerCase().indexOf('state')>=0||k.toLowerCase().indexOf('initial')>=0||k==='__NEXT_DATA__'||k.toLowerCase().indexOf('profile')>=0||k.toLowerCase().indexOf('user')>=0) keys.push(k); } return JSON.stringify(keys).slice(0,500);}catch(e){return '[]';}})();") { raw ->
+                                        val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "[]"
+                                        ApiDebug.log("SPA_KEYS $cleaned")
+                                    }
+                                    view?.evaluateJavascript("(function(){try{return location.href;}catch(e){return '';}})();") { raw ->
+                                        ApiDebug.log("SPA_URL ${raw ?: ""}")
+                                    }
                                 }
-                                // also try to capture global state keys
-                                view?.evaluateJavascript("(function(){try{var keys=[]; for(var k in window){ if(k.toLowerCase().indexOf('state')>=0||k.toLowerCase().indexOf('initial')>=0||k==='__NEXT_DATA__') keys.push(k); } return JSON.stringify(keys).slice(0,500);}catch(e){return '[]';}})();") { raw ->
-                                    val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "[]"
-                                    ApiDebug.log("SPA_KEYS $cleaned")
-                                }
+                                dumpSpa()
+                                Handler(Looper.getMainLooper()).postDelayed({ dumpSpa() }, 4000)
+                                Handler(Looper.getMainLooper()).postDelayed({ dumpSpa() }, 9000)
                             }
                         }
                         hiddenWebView.value = this
