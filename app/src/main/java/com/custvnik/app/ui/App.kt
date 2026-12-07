@@ -63,9 +63,15 @@ import com.custvnik.app.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 
 
 class JsBridge {
@@ -1397,7 +1403,11 @@ fun SettingsSheet(
     onLogout: () -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showDiag by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var updating by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("Настройки", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
@@ -1422,6 +1432,56 @@ fun SettingsSheet(
 
             Spacer(Modifier.height(24.dp))
             DividerLine()
+            Spacer(Modifier.height(16.dp))
+
+            Text("Обновление", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.text)
+            Text("Версия ${com.custvnik.app.BuildConfig.VERSION_NAME} (${com.custvnik.app.BuildConfig.VERSION_CODE})", fontSize = 12.sp, color = C.muted)
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    if (updating) return@Button
+                    updating = true
+                    updateStatus = "Скачиваю обновление..."
+                    scope.launch {
+                        val res = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val url = "https://github.com/solarsolaroff-creator/Custvnik/releases/download/latest/Custvnik.apk"
+                                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                                conn.instanceFollowRedirects = true
+                                conn.connectTimeout = 20000
+                                conn.readTimeout = 60000
+                                conn.connect()
+                                val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+                                val file = File(dir, "Custvnik-latest.apk")
+                                conn.inputStream.use { input -> file.outputStream().use { out -> input.copyTo(out) } }
+                                file
+                            }
+                        }
+                        res.onSuccess { file ->
+                            updateStatus = "Скачано. Открываю установку..."
+                            runCatching {
+                                val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(uri, "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            }.onFailure { updateStatus = "Ошибка запуска установки: ${it.message}" }
+                        }.onFailure { updateStatus = "Ошибка скачивания: ${it.message}" }
+                        updating = false
+                    }
+                },
+                enabled = !updating,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = C.primary)
+            ) { Text(if (updating) "Скачивание..." else "Скачать и установить обновление", fontWeight = FontWeight.Bold) }
+            if (updateStatus != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(updateStatus!!, fontSize = 12.sp, color = C.muted)
+            }
+
             Spacer(Modifier.height(16.dp))
             OutlinedButton(onClick = { showDiag = !showDiag }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
                 Text(if (showDiag) "Скрыть диагностику" else "Диагностика")

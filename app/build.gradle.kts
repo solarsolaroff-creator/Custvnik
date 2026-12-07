@@ -9,12 +9,22 @@ android {
     namespace = "com.custvnik.app"
     compileSdk = 35
 
+    signingConfigs {
+        create("shared") {
+            storeFile = rootProject.file("keystore/custvnik.p12")
+            storePassword = "custvnik123"
+            keyAlias = "custvnik"
+            keyPassword = "custvnik123"
+            storeType = "PKCS12"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.custvnik.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.2.0"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -22,6 +32,7 @@ android {
         debug {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("shared")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -30,6 +41,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("shared")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
