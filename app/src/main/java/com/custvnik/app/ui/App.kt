@@ -55,14 +55,16 @@ import java.util.Locale
 
 
 fun applyAppIcon(context: Context, icon: String) {
-    val pm = context.packageManager
-    val pkg = context.packageName
-    val def = ComponentName(pkg, "$pkg.MainActivityDefault")
-    val alt = ComponentName(pkg, "$pkg.MainActivityAlt")
-    val defState = if (icon == "alt") PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-    val altState = if (icon == "alt") PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-    pm.setComponentEnabledSetting(def, defState, PackageManager.DONT_KILL_APP)
-    pm.setComponentEnabledSetting(alt, altState, PackageManager.DONT_KILL_APP)
+    try {
+        val pm = context.packageManager
+        val pkg = context.packageName
+        val def = ComponentName(pkg, "$pkg.MainActivityDefault")
+        val alt = ComponentName(pkg, "$pkg.MainActivityAlt")
+        val defState = if (icon == "alt") PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val altState = if (icon == "alt") PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        pm.setComponentEnabledSetting(def, defState, PackageManager.DONT_KILL_APP)
+        pm.setComponentEnabledSetting(alt, altState, PackageManager.DONT_KILL_APP)
+    } catch (_: Throwable) { }
 }
 enum class Tab(val label: String, val icon: ImageVector) {
     Home("Главная", Icons.Rounded.Home),
@@ -1228,18 +1230,8 @@ fun SettingsSheet(
             Text("Выберите иконку (может потребоваться перезапуск лаунчера)", fontSize = 12.sp, color = C.muted)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                IconChoice(
-                    label = "Стандартная",
-                    selected = currentIcon != "alt",
-                    resId = R.mipmap.ic_launcher,
-                    onClick = { onSelectIcon("default") }
-                )
-                IconChoice(
-                    label = "Новая",
-                    selected = currentIcon == "alt",
-                    resId = R.mipmap.ic_launcher_alt,
-                    onClick = { onSelectIcon("alt") }
-                )
+                IconChoice(label = "Стандартная", selected = currentIcon != "alt", icon = "📘", onClick = { onSelectIcon("default") })
+                IconChoice(label = "Новая", selected = currentIcon == "alt", icon = "✨", onClick = { onSelectIcon("alt") })
             }
             Spacer(Modifier.height(24.dp))
             DividerLine()
@@ -1258,7 +1250,7 @@ fun SettingsSheet(
 }
 
 @Composable
-fun IconChoice(label: String, selected: Boolean, resId: Int, onClick: () -> Unit) {
+fun IconChoice(label: String, selected: Boolean, icon: String, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -1268,11 +1260,10 @@ fun IconChoice(label: String, selected: Boolean, resId: Int, onClick: () -> Unit
             .clickable { onClick() }
             .padding(14.dp)
     ) {
-        Image(
-            painter = painterResource(id = resId),
-            contentDescription = label,
-            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp))
-        )
+        Box(
+            Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(C.primary, C.primary2))),
+            contentAlignment = Alignment.Center
+        ) { Text(icon, fontSize = 30.sp) }
         Spacer(Modifier.height(10.dp))
         Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) C.primary else C.text)
     }
