@@ -71,8 +71,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
     Schedule("Расписание", Icons.Rounded.CalendarMonth),
     Homework("Домашка", Icons.Rounded.MenuBook),
     Grades("Оценки", Icons.Rounded.BarChart),
-    Rating("Рейтинг", Icons.Rounded.EmojiEvents),
-    Web("Портал", Icons.Rounded.Language)
+    Rating("Рейтинг", Icons.Rounded.EmojiEvents)
 }
 
 @Composable
@@ -231,7 +230,19 @@ fun LoginScreen(initialHost: String, onLogin: (host: String, token: String, cook
                         ) {
                             Icon(Icons.Rounded.Language, null, tint = C.primary)
                             Spacer(Modifier.width(8.dp))
-                            Text("Войти через портал «Моя школа»", color = C.primary, fontWeight = FontWeight.SemiBold)
+                            Text("Войти через «Моя школа»", color = C.primary, fontWeight = FontWeight.SemiBold)
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        OutlinedButton(
+                            onClick = { webViewMode = "sferum"; showWebView = true; error = null },
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Icon(Icons.Rounded.Chat, null, tint = C.primary)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Войти через Сферум", color = C.primary, fontWeight = FontWeight.SemiBold)
                         }
 
                         Spacer(Modifier.height(14.dp))
@@ -311,7 +322,8 @@ fun LoginWebViewSheet(
     onCaptured: (token: String, cookie: String) -> Unit
 ) {
     val startUrl = when (mode) {
-        "esia" -> "https://esia.gosuslugi.ru/login/"
+        "esia" -> "$host/esia/16"
+        "sferum" -> "$host/16/"
         else -> "$host/16/"
     }
     var currentUrl by remember { mutableStateOf(startUrl) }
@@ -530,7 +542,6 @@ fun MainShell(
                                 Tab.Homework -> "Что нужно сделать"
                                 Tab.Grades -> "Успеваемость"
                                 Tab.Rating -> "Лидерборд класса"
-                                Tab.Web -> "Официальный дневник внутри приложения"
                             },
                             fontSize = 13.sp, color = C.muted
                         )
@@ -599,12 +610,11 @@ fun MainShell(
                 label = "tab"
             ) { t ->
                 when (t) {
-                    Tab.Home -> HomePage(state, onGo = { tab = it }, onReload = { loadAll() }, onOpenPortal = { tab = Tab.Web })
+                    Tab.Home -> HomePage(state, onGo = { tab = it }, onReload = { loadAll() })
                     Tab.Schedule -> SchedulePage(state, onDateChange = { d -> state = state.copy(selectedDate = d); loadAll(state.selectedStudentId, d) })
                     Tab.Homework -> HomeworkPage(state)
                     Tab.Grades -> GradesPage(state)
                     Tab.Rating -> RatingPage(state, currentStudent())
-                    Tab.Web -> PortalWebPage(api.host, api.cookieHeader)
                 }
             }
 
@@ -626,7 +636,7 @@ fun MainShell(
 }
 
 @Composable
-fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit, onOpenPortal: () -> Unit = {}) {
+fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit) {
     val today = LocalDate.now()
     val fmt = DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
     val studentName = state.profile?.displayName()?.takeIf { it.isNotBlank() && it != "Ученик" } ?: state.savedName.takeIf { it.isNotBlank() } ?: "Ученик"
@@ -655,10 +665,7 @@ fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit, onOpenPo
                         Pill(today.format(fmt).replaceFirstChar { it.uppercase() }, Color.White.copy(alpha = 0.18f), Color.White)
                         Pill(if (state.loading) "Обновляем..." else "Подключено", Color.White.copy(alpha = 0.18f), Color.White)
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = onOpenPortal, colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White), shape = RoundedCornerShape(12.dp)) {
-                        Text("Открыть дневник (Портал)", fontWeight = FontWeight.Bold)
-                    }
+
                 }
                 Text("📘", fontSize = 54.sp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp))
             }

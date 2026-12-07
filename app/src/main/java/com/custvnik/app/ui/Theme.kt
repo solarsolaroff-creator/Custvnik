@@ -3,6 +3,8 @@ package com.custvnik.app.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 private val StandardColors = lightColorScheme(
@@ -40,27 +42,65 @@ private val M3Colors = lightColorScheme(
     error = Color(0xFFB3261E)
 )
 
+data class AppPalette(
+    val bg: Color,
+    val surface: Color,
+    val text: Color,
+    val muted: Color,
+    val line: Color,
+    val primary: Color,
+    val primary2: Color,
+    val primarySoft: Color,
+    val green: Color,
+    val greenSoft: Color,
+    val amber: Color,
+    val amberSoft: Color,
+    val rose: Color,
+    val roseSoft: Color,
+    val blue: Color,
+    val blueSoft: Color,
+)
+
+private val StandardPalette = AppPalette(
+    bg = Color(0xFFF6F7FB), surface = Color(0xFFFFFFFF), text = Color(0xFF1A1D2B), muted = Color(0xFF6F7690),
+    line = Color(0xFFE7E9F2), primary = Color(0xFF5B6CFF), primary2 = Color(0xFF8A6BFF), primarySoft = Color(0xFFEEF0FF),
+    green = Color(0xFF2EAA6A), greenSoft = Color(0xFFEAF8F1), amber = Color(0xFFF0A23A), amberSoft = Color(0xFFFFF6E6),
+    rose = Color(0xFFE85D75), roseSoft = Color(0xFFFDEEF1), blue = Color(0xFF3D8BFF), blueSoft = Color(0xFFEBF3FF)
+)
+
+private val M3Palette = AppPalette(
+    bg = Color(0xFFFFFBFE), surface = Color(0xFFF7F2FA), text = Color(0xFF1C1B1F), muted = Color(0xFF49454F),
+    line = Color(0xFFCAC4D0), primary = Color(0xFF6750A4), primary2 = Color(0xFF7D5260), primarySoft = Color(0xFFEADDFF),
+    green = Color(0xFF386A20), greenSoft = Color(0xFFDDF6C8), amber = Color(0xFF7A5900), amberSoft = Color(0xFFFFDEA6),
+    rose = Color(0xFFB3261E), roseSoft = Color(0xFFF9DEDC), blue = Color(0xFF0061A4), blueSoft = Color(0xFFD1E4FF)
+)
+
+val LocalPalette = staticCompositionLocalOf { StandardPalette }
+
 @Composable
 fun CustvnikTheme(style: String = "standard", content: @Composable () -> Unit) {
     val colors = if (style == "m3") M3Colors else StandardColors
-    MaterialTheme(colorScheme = colors, content = content)
+    val palette = if (style == "m3") M3Palette else StandardPalette
+    CompositionLocalProvider(LocalPalette provides palette) {
+        MaterialTheme(colorScheme = colors, content = content)
+    }
 }
 
 object C {
-    val bg = Color(0xFFF6F7FB)
-    val surface = Color(0xFFFFFFFF)
-    val text = Color(0xFF1A1D2B)
-    val muted = Color(0xFF6F7690)
-    val line = Color(0xFFE7E9F2)
-    val primary = Color(0xFF5B6CFF)
-    val primary2 = Color(0xFF8A6BFF)
-    val primarySoft = Color(0xFFEEF0FF)
-    val green = Color(0xFF2EAA6A)
-    val greenSoft = Color(0xFFEAF8F1)
-    val amber = Color(0xFFF0A23A)
-    val amberSoft = Color(0xFFFFF6E6)
-    val rose = Color(0xFFE85D75)
-    val roseSoft = Color(0xFFFDEEF1)
-    val blue = Color(0xFF3D8BFF)
-    val blueSoft = Color(0xFFEBF3FF)
+    val bg: Color @Composable get() = LocalPalette.current.bg
+    val surface: Color @Composable get() = LocalPalette.current.surface
+    val text: Color @Composable get() = LocalPalette.current.text
+    val muted: Color @Composable get() = LocalPalette.current.muted
+    val line: Color @Composable get() = LocalPalette.current.line
+    val primary: Color @Composable get() = LocalPalette.current.primary
+    val primary2: Color @Composable get() = LocalPalette.current.primary2
+    val primarySoft: Color @Composable get() = LocalPalette.current.primarySoft
+    val green: Color @Composable get() = LocalPalette.current.green
+    val greenSoft: Color @Composable get() = LocalPalette.current.greenSoft
+    val amber: Color @Composable get() = LocalPalette.current.amber
+    val amberSoft: Color @Composable get() = LocalPalette.current.amberSoft
+    val rose: Color @Composable get() = LocalPalette.current.rose
+    val roseSoft: Color @Composable get() = LocalPalette.current.roseSoft
+    val blue: Color @Composable get() = LocalPalette.current.blue
+    val blueSoft: Color @Composable get() = LocalPalette.current.blueSoft
 }
