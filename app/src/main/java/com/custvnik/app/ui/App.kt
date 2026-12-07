@@ -640,7 +640,7 @@ fun MainShell(
                                         ApiDebug.log("SPA_URL ${raw ?: ""}")
                                     }
                                     view?.evaluateJavascript("(function(){try{var o={}; for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i); if(!k) continue; var v=localStorage.getItem(k)||''; if(k.toLowerCase().indexOf('token')>=0||k.toLowerCase().indexOf('auth')>=0||k.toLowerCase().indexOf('profile')>=0||k.toLowerCase().indexOf('user')>=0||k.toLowerCase().indexOf('role')>=0){ o[k]=v.length>120?(v.substring(0,120)+'...') : v; } else { o[k]='len='+v.length; } } return JSON.stringify(o).slice(0,1200);}catch(e){return '{}';}})();") { raw ->
-                                        val cleaned = raw?.trim('"')?.replace("\"", """)?.replace("\\", "\") ?: "{}"
+                                        val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "{}"
                                         ApiDebug.log("LS ${cleaned}")
                                     }
                                 }
