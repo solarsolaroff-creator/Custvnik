@@ -468,16 +468,17 @@ fun MainShell(
     }
 
     fun loadAll(studentId: String = state.selectedStudentId, date: LocalDate = state.selectedDate) {
-        if (studentId.isBlank()) return
+        val sid = studentId.ifBlank { "0" }
         scope.launch {
             state = state.copy(loading = true, error = null, ratingError = null)
             val from = date.minusDays(14)
             val to = date.plusDays(14)
-            val sched = api.getSchedule(studentId, date)
-            val hw = api.getHomework(studentId, from, to)
-            val marks = api.getMarks(studentId, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(1))
-            val rating = api.getRating(studentId)
+            val sched = api.getSchedule(sid, date)
+            val hw = api.getHomework(sid, from, to)
+            val marks = api.getMarks(sid, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(1))
+            val rating = api.getRating(sid)
             val errors = listOfNotNull(
+                if (studentId.isBlank()) "ID ученика не найден (профиль не загрузился). Показаны попытки загрузки." else null,
                 sched.exceptionOrNull()?.let { "Расписание: ${it.message}" },
                 hw.exceptionOrNull()?.let { "Домашка: ${it.message}" },
                 marks.exceptionOrNull()?.let { "Оценки: ${it.message}" },
@@ -508,7 +509,7 @@ fun MainShell(
             }.onFailure { e ->
                 val fallback = state.selectedStudentId
                 state = state.copy(loading = false, error = "Профиль: ${e.message}")
-                if (fallback.isNotBlank()) loadAll(fallback, state.selectedDate)
+                loadAll(fallback, state.selectedDate)
             }
         }
     }
