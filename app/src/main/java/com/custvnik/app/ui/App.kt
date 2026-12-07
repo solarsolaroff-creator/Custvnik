@@ -597,7 +597,7 @@ fun MainShell(
                 label = "tab"
             ) { t ->
                 when (t) {
-                    Tab.Home -> HomePage(state, onGo = { tab = it }, onReload = { loadAll() })
+                    Tab.Home -> HomePage(state, onGo = { tab = it }, onReload = { loadAll() }, onOpenPortal = { tab = Tab.Web })
                     Tab.Schedule -> SchedulePage(state, onDateChange = { d -> state = state.copy(selectedDate = d); loadAll(state.selectedStudentId, d) })
                     Tab.Homework -> HomeworkPage(state)
                     Tab.Grades -> GradesPage(state)
@@ -624,7 +624,7 @@ fun MainShell(
 }
 
 @Composable
-fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit) {
+fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit, onOpenPortal: () -> Unit = {}) {
     val today = LocalDate.now()
     val fmt = DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
     val studentName = state.profile?.displayName()?.takeIf { it.isNotBlank() && it != "Ученик" } ?: state.savedName.takeIf { it.isNotBlank() } ?: "Ученик"
@@ -652,6 +652,10 @@ fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill(today.format(fmt).replaceFirstChar { it.uppercase() }, Color.White.copy(alpha = 0.18f), Color.White)
                         Pill(if (state.loading) "Обновляем..." else "Подключено", Color.White.copy(alpha = 0.18f), Color.White)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onOpenPortal, colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+                        Text("Открыть дневник (Портал)", fontWeight = FontWeight.Bold)
                     }
                 }
                 Text("📘", fontSize = 54.sp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp))
