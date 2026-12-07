@@ -381,17 +381,6 @@ fun LoginWebViewSheet(
                 )
             }
 
-            if (showSettings) {
-                SettingsSheet(
-                    currentIcon = savedIcon,
-                    onSelectIcon = { icon ->
-                        scope.launch { store.saveIcon(icon) }
-                        applyAppIcon(context, icon)
-                    },
-                    onLogout = { showSettings = false; onLogout() },
-                    onClose = { showSettings = false }
-                )
-            }
         }
     }
 }
@@ -596,6 +585,18 @@ fun MainShell(
                     Tab.Rating -> RatingPage(state, currentStudent())
                     Tab.Web -> PortalWebPage(api.host, api.cookieHeader)
                 }
+            }
+
+            if (showSettings) {
+                SettingsSheet(
+                    currentIcon = savedIcon,
+                    onSelectIcon = { icon ->
+                        scope.launch { store.saveIcon(icon) }
+                        applyAppIcon(context, icon)
+                    },
+                    onLogout = { showSettings = false; onLogout() },
+                    onClose = { showSettings = false }
+                )
             }
         }
     }
