@@ -15,12 +15,14 @@ class Store(private val context: Context) {
     private val hostKey = stringPreferencesKey("host")
     private val studentIdKey = stringPreferencesKey("student_id")
     private val profileNameKey = stringPreferencesKey("profile_name")
+    private val iconKey = stringPreferencesKey("icon")
 
     val token: Flow<String> = context.dataStore.data.map { it[tokenKey] ?: "" }
     val cookie: Flow<String> = context.dataStore.data.map { it[cookieKey] ?: "" }
     val host: Flow<String> = context.dataStore.data.map { it[hostKey] ?: "https://ms-edu.tatar.ru" }
     val studentId: Flow<String> = context.dataStore.data.map { it[studentIdKey] ?: "" }
     val profileName: Flow<String> = context.dataStore.data.map { it[profileNameKey] ?: "" }
+    val icon: Flow<String> = context.dataStore.data.map { it[iconKey] ?: "default" }
 
     suspend fun saveAuth(token: String, cookie: String, host: String) {
         context.dataStore.edit { it[tokenKey] = token; it[cookieKey] = cookie; it[hostKey] = host }
@@ -28,5 +30,6 @@ class Store(private val context: Context) {
     suspend fun saveStudent(id: String, name: String) {
         context.dataStore.edit { it[studentIdKey] = id; it[profileNameKey] = name }
     }
+    suspend fun saveIcon(icon: String) { context.dataStore.edit { it[iconKey] = icon } }
     suspend fun clear() { context.dataStore.edit { it.clear() } }
 }

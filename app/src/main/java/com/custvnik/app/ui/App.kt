@@ -1,6 +1,9 @@
 package com.custvnik.app.ui
 
 import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
@@ -42,11 +45,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.custvnik.app.data.*
+import com.custvnik.app.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+
+fun applyAppIcon(context: Context, icon: String) {
+    val pm = context.packageManager
+    val pkg = context.packageName
+    val def = ComponentName(pkg, "$pkg.MainActivityDefault")
+    val alt = ComponentName(pkg, "$pkg.MainActivityAlt")
+    val defState = if (icon == "alt") PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    val altState = if (icon == "alt") PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    pm.setComponentEnabledSetting(def, defState, PackageManager.DONT_KILL_APP)
+    pm.setComponentEnabledSetting(alt, altState, PackageManager.DONT_KILL_APP)
+}
 enum class Tab(val label: String, val icon: ImageVector) {
     Home("Главная", Icons.Rounded.Home),
     Schedule("Расписание", Icons.Rounded.CalendarMonth),
@@ -363,6 +380,18 @@ fun LoginWebViewSheet(
                     modifier = Modifier.fillMaxSize()
                 )
             }
+
+            if (showSettings) {
+                SettingsSheet(
+                    currentIcon = savedIcon,
+                    onSelectIcon = { icon ->
+                        scope.launch { store.saveIcon(icon) }
+                        applyAppIcon(context, icon)
+                    },
+                    onLogout = { showSettings = false; onLogout() },
+                    onClose = { showSettings = false }
+                )
+            }
         }
     }
 }
@@ -391,9 +420,13 @@ fun MainShell(
     onLogout: () -> Unit,
     onStudentRemember: (String, String) -> Unit
 ) {
+    val context = LocalContext.current
+    val store = remember { Store(context) }
+    val savedIcon by store.icon.collectAsState(initial = "default")
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(Tab.Home) }
     var state by remember { mutableStateOf(UiState(selectedStudentId = initialStudentId, savedName = initialName)) }
+    var showSettings by remember { mutableStateOf(false) }
 
     fun currentStudent(): Profile? {
         val id = state.selectedStudentId
@@ -496,6 +529,11 @@ fun MainShell(
                         onClick = { if (state.selectedStudentId.isNotBlank()) loadAll() else loadProfile() },
                         modifier = Modifier.clip(CircleShape).background(Color.White)
                     ) { Icon(Icons.Rounded.Refresh, "Обновить", tint = C.primary) }
+                    Spacer(Modifier.width(6.dp))
+                    IconButton(
+                        onClick = { showSettings = true },
+                        modifier = Modifier.clip(CircleShape).background(Color.White)
+                    ) { Icon(Icons.Rounded.Settings, "Настройки", tint = C.muted) }
                     Spacer(Modifier.width(8.dp))
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(C.primary, C.primary2))),
@@ -1170,5 +1208,71 @@ fun PortalWebPage(host: String, cookieHeader: String) {
             },
             modifier = Modifier.fillMaxSize()
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsSheet(
+    currentIcon: String,
+    onSelectIcon: (String) -> Unit,
+    onLogout: () -> Unit,
+    onClose: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Text("Настройки", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
+            Spacer(Modifier.height(16.dp))
+            Text("Иконка приложения", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.text)
+            Text("Выберите иконку (может потребоваться перезапуск лаунчера)", fontSize = 12.sp, color = C.muted)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                IconChoice(
+                    label = "Стандартная",
+                    selected = currentIcon != "alt",
+                    resId = R.mipmap.ic_launcher,
+                    onClick = { onSelectIcon("default") }
+                )
+                IconChoice(
+                    label = "Новая",
+                    selected = currentIcon == "alt",
+                    resId = R.mipmap.ic_launcher_alt,
+                    onClick = { onSelectIcon("alt") }
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+            DividerLine()
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onLogout,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = C.roseSoft, contentColor = C.rose)
+            ) {
+                Text("Выйти из аккаунта", fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+fun IconChoice(label: String, selected: Boolean, resId: Int, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) C.primarySoft else C.surface)
+            .border(2.dp, if (selected) C.primary else C.line, RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .padding(14.dp)
+    ) {
+        Image(
+            painter = painterResource(id = resId),
+            contentDescription = label,
+            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp))
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) C.primary else C.text)
     }
 }
