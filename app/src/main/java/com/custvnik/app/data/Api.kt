@@ -91,7 +91,11 @@ class Api(
         val d = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val candidates = listOf(
             "/api/family/web/v1/schedule?student_id=$studentId&date=$d",
-            "/api/family/web/v1/schedule?student_id=$studentId&date_from=$d&date_to=$d"
+            "/api/family/web/v1/schedule?student_profile_id=$studentId&date=$d",
+            "/api/family/web/v1/schedule?student_id=$studentId&date_from=$d&date_to=$d",
+            "/api/family/web/v1/schedule?student_profile_id=$studentId&date_from=$d&date_to=$d",
+            "/api/family/web/v1/schedule/short?student_id=$studentId&dates=$d",
+            "/api/family/web/v1/schedule/short?student_profile_id=$studentId&dates=$d"
         )
         var lastErr: Throwable? = null
         for (p in candidates) {
@@ -132,7 +136,10 @@ class Api(
         val t = to.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val candidates = listOf(
             "/api/family/web/v1/homeworks?from=$f&to=$t&student_id=$studentId",
-            "/api/family/web/v1/homeworks?student_id=$studentId&date_from=$f&date_to=$t"
+            "/api/family/web/v1/homeworks?from=$f&to=$t&student_profile_id=$studentId",
+            "/api/family/web/v1/homeworks?student_id=$studentId&date_from=$f&date_to=$t",
+            "/api/family/web/v1/homeworks?student_profile_id=$studentId&date_from=$f&date_to=$t",
+            "/api/family/web/v1/homeworks/short?student_id=$studentId&from=$f&to=$t"
         )
         var lastErr: Throwable? = null
         for (p in candidates) {
@@ -165,10 +172,12 @@ class Api(
         val t = to.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val candidates = listOf(
             "/api/family/web/v1/marks?student_id=$studentId&from=$f&to=$t",
+            "/api/family/web/v1/marks?student_profile_id=$studentId&from=$f&to=$t",
             "/api/ej/report/family/v1/progress/grades?student_profile_id=$studentId&from=$f&to=$t",
             "/api/ej/report/family/v1/progress/json?student_profile_id=$studentId&from=$f&to=$t",
             "/api/family/web/v1/programs/parallel_curriculum/grades?student_id=$studentId",
-            "/api/ej/mark/family/v1/marks?student_profile_id=$studentId&from=$f&to=$t"
+            "/api/ej/mark/family/v1/marks?student_profile_id=$studentId&from=$f&to=$t",
+            "/api/mark/family/v1/marks?student_profile_id=$studentId&from=$f&to=$t"
         )
         var lastErr: Throwable? = null
         for (p in candidates) {
