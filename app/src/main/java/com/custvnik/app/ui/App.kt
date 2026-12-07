@@ -46,6 +46,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -473,6 +474,38 @@ fun MainShell(
     LaunchedEffect(savedProfileName) { if (savedProfileName.isNotBlank()) state = state.copy(savedName = savedProfileName) }
     var showSettings by remember { mutableStateOf(false) }
 
+    // Hidden WebView for same-origin API fetches (uses real browser session/cookies)
+    val bridge = remember { JsBridge() }
+    val hiddenWebView = remember { mutableStateOf<WebView?>(null) }
+    val webReady = remember { mutableStateOf(false) }
+
+    fun ensureWebFetch() {
+        api.webFetch = { path ->
+            val wv = hiddenWebView.value
+            if (wv == null || !webReady.value) {
+                Result.failure(RuntimeException("webview not ready"))
+            } else {
+                suspendCancellableCoroutine { cont ->
+                    val id = java.util.UUID.randomUUID().toString()
+                    val timeout = Handler(Looper.getMainLooper())
+                    val runnable = Runnable {
+                        bridge.pending.remove(id)?.invoke(Result.failure(RuntimeException("JS fetch timeout")))
+                    }
+                    bridge.pending[id] = { res -> timeout.removeCallbacks(runnable); if (cont.isActive) cont.resume(res) }
+                    timeout.postDelayed(runnable, 20000)
+                    val url = if (path.startsWith("http")) path else api.host + path
+                    val js = "(function(){var id='" + id + "';fetch('" + url.replace("'", "%27") + "',{credentials:'include',headers:{'Accept':'application/json, text/plain, */*','X-Requested-With':'XMLHttpRequest','X-Mes-Subsystem':'familymp','x-mes-subsystem':'familymp','Auth-Token':(localStorage.getItem('aupd_token')||localStorage.getItem('token')||'')}}).then(async function(r){var t=await r.text(); if(!r.ok) throw new Error('HTTP '+r.status+': '+t.slice(0,180)); return t;}).then(function(t){CustvnikBridge.onOk(id,t);}).catch(function(e){CustvnikBridge.onErr(id,String(e));});})();"
+                    Handler(Looper.getMainLooper()).post {
+                        try { wv.evaluateJavascript(js, null) } catch (e: Throwable) {
+                            bridge.pending.remove(id)?.invoke(Result.failure(e))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(hiddenWebView.value, webReady.value) { ensureWebFetch() }
+
     fun currentStudent(): Profile? {
         val id = state.selectedStudentId
         return state.students.find { it.bestStudentId() == id }
@@ -530,7 +563,19 @@ fun MainShell(
         }
     }
 
-    LaunchedEffect(Unit) { loadProfile() }
+    LaunchedEffect(webReady.value) {
+        if (webReady.value) {
+            ensureWebFetch()
+            loadProfile()
+        }
+    }
+    LaunchedEffect(Unit) {
+        // fallback if webview doesn't become ready
+        kotlinx.coroutines.delay(2500)
+        if (!webReady.value && state.profile == null && !state.loading) {
+            loadProfile()
+        }
+    }
 
     Scaffold(
         containerColor = C.bg,
@@ -555,6 +600,26 @@ fun MainShell(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            // Hidden WebView for same-origin API calls
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                        addJavascriptInterface(bridge, "CustvnikBridge")
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                webReady.value = true
+                            }
+                        }
+                        hiddenWebView.value = this
+                        loadUrl(api.host + "/")
+                    }
+                },
+                modifier = Modifier.size(1.dp).alpha(0f)
+            )
             // Top bar
             Surface(color = C.bg) {
                 Row(

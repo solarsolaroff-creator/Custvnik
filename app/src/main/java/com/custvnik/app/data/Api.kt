@@ -122,41 +122,47 @@ class Api(
     }
 
     suspend fun probeSession() {
-        val probes = mutableListOf(
-            "/v3/userinfo",
+        var userId: String? = null
+        // first get userinfo to know id
+        val info = getRaw("/v3/userinfo")
+        if (info.isSuccess) {
+            val body = info.getOrNull() ?: ""
+            ApiDebug.log("PROBE OK /v3/userinfo -> ${body.take(250).replace("\n"," ")}")
+            userId = Regex("\"userId\"\\s*:\\s*(\\d+)").find(body)?.groupValues?.get(1)
+        } else {
+            ApiDebug.log("PROBE ERR /v3/userinfo -> ${info.exceptionOrNull()?.message}")
+        }
+        val uid = userId ?: "1834678"
+        val today = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+        val probes = listOf(
             "/v1/sudir/user/info",
             "/v1/user/childrens?timeout=20",
-            "/v1/user/childrens",
-            "/v1/roles/allGlobal/1834678",
             "/api/family/web/v1/person-details",
-            "/api/family/web/v1/profile"
+            "/api/family/web/v1/profile",
+            "/api/family/web/v1/profile?person_id=$uid",
+            "/api/family/web/v1/profile?student_profile_id=$uid",
+            "/api/family/web/v1/schedule/short?person_ids=$uid&dates=$today",
+            "/api/family/web/v1/homeworks/short?student_profile_id=$uid&from=$today&to=$today",
+            "/api/family/web/v1/marks?student_profile_id=$uid&from=${java.time.LocalDate.now().minusMonths(1)}&to=$today",
+            "/api/eventcalendar/v1/api/events?person_ids=$uid&begin_date=$today&end_date=$today&expand=homework,marks",
+            "/api/ej/partner/v1/schedule?student_profile_id=$uid&date=$today",
+            "/api/ej/partner/v1/schedule/short?student_profile_id=$uid&dates=$today",
+            "/api/ej/partner/v1/homeworks?student_profile_id=$uid&from=$today&to=$today",
+            "/api/ej/partner/v1/marks?student_profile_id=$uid&from=${java.time.LocalDate.now().minusMonths(1)}&to=$today",
+            "/api/ej/partner/v1/person-details?person_id=$uid",
+            "/api/ej/family/v1/profile",
+            "/api/ej/family/v1/schedule?student_profile_id=$uid&date=$today",
+            "/api/family/web/v1/school/short?student_profile_id=$uid",
+            "/api/family/web/v1/edu-groups?student_profile_id=$uid",
+            "/acl/api/users/$uid/roles?system=4"
         )
-        var userId: String? = null
-        for (p in probes.toList()) {
+        for (p in probes) {
             val r = getRaw(p)
             val body = r.getOrNull() ?: ""
             if (r.isSuccess) {
-                ApiDebug.log("PROBE OK $p -> ${body.take(250).replace("\n"," ")}")
-                if (p.contains("userinfo") && userId == null) {
-                    val m = Regex("\"userId\"\\s*:\\s*(\\d+)").find(body)
-                    userId = m?.groupValues?.get(1)
-                }
+                ApiDebug.log("PROBE OK $p -> ${body.take(220).replace("\n"," ")}")
             } else {
-                ApiDebug.log("PROBE ERR $p -> ${r.exceptionOrNull()?.message}")
-            }
-        }
-        val uid = userId
-        if (uid != null) {
-            val more = listOf(
-                "/v1/roles/allGlobal/$uid",
-                "/v1/user/childrens?sso_id=$uid&timeout=20",
-                "/api/family/web/v1/profile?user_id=$uid"
-            )
-            for (p in more) {
-                val r = getRaw(p)
-                val body = r.getOrNull() ?: ""
-                if (r.isSuccess) ApiDebug.log("PROBE OK $p -> ${body.take(250).replace("\n"," ")}")
-                else ApiDebug.log("PROBE ERR $p -> ${r.exceptionOrNull()?.message}")
+                ApiDebug.log("PROBE ERR $p -> ${r.exceptionOrNull()?.message?.take(140)}")
             }
         }
     }
@@ -204,18 +210,23 @@ class Api(
     suspend fun getSchedule(studentId: String, date: LocalDate): Result<List<Activity>> = withContext(Dispatchers.IO) {
         val d = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val candidates = listOf(
+            "/api/eventcalendar/v1/api/events?person_ids=$studentId&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
             "/api/family/web/v1/schedule?student_id=$studentId&date=$d",
             "/api/family/web/v1/schedule?student_profile_id=$studentId&date=$d",
             "/api/family/web/v1/schedule?student_id=$studentId&date_from=$d&date_to=$d",
             "/api/family/web/v1/schedule?student_profile_id=$studentId&date_from=$d&date_to=$d",
             "/api/family/web/v1/schedule/short?student_id=$studentId&dates=$d",
-            "/api/family/web/v1/schedule/short?student_profile_id=$studentId&dates=$d"
+            "/api/family/web/v1/schedule/short?student_profile_id=$studentId&dates=$d",
+            "/api/family/web/v1/schedule/short?person_ids=$studentId&dates=$d",
+            "/api/ej/partner/v1/schedule?student_profile_id=$studentId&date=$d",
+            "/api/ej/partner/v1/schedule?person_id=$studentId&date=$d",
+            "/api/ej/partner/v1/schedule/short?student_profile_id=$studentId&dates=$d"
         )
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
             if (r.isSuccess) {
-                parseActivities(r.getOrNull()!!).onSuccess { return@withContext Result.success(it) }.onFailure { lastErr = it }
+                parseActivities(r.getOrNull()!!).onSuccess { if (it.isNotEmpty() || p.contains("eventcalendar")) return@withContext Result.success(it) }.onFailure { lastErr = it }
             } else lastErr = r.exceptionOrNull()
         }
         Result.failure(lastErr ?: IllegalStateException("Расписание недоступно"))
@@ -253,7 +264,12 @@ class Api(
             "/api/family/web/v1/homeworks?from=$f&to=$t&student_profile_id=$studentId",
             "/api/family/web/v1/homeworks?student_id=$studentId&date_from=$f&date_to=$t",
             "/api/family/web/v1/homeworks?student_profile_id=$studentId&date_from=$f&date_to=$t",
-            "/api/family/web/v1/homeworks/short?student_id=$studentId&from=$f&to=$t"
+            "/api/family/web/v1/homeworks/short?student_id=$studentId&from=$f&to=$t",
+            "/api/family/web/v1/homeworks/short?student_profile_id=$studentId&from=$f&to=$t",
+            "/api/family/web/v1/homeworks?person_ids=$studentId&begin_prepared_date=$f&end_prepared_date=$t",
+            "/api/ej/partner/v1/homeworks?student_profile_id=$studentId&from=$f&to=$t",
+            "/api/ej/partner/v1/homeworks?person_id=$studentId&from=$f&to=$t",
+            "/api/eventcalendar/v1/api/events?person_ids=$studentId&begin_date=$f&end_date=$t&expand=homework,marks"
         )
         var lastErr: Throwable? = null
         for (p in candidates) {
@@ -267,6 +283,32 @@ class Api(
 
     private fun parseHomework(body: String): Result<List<HomeworkItem>> = runCatching {
         val el = json.parseToJsonElement(body)
+        fun fromEvents(arr: JsonArray): List<HomeworkItem> {
+            return arr.mapNotNull { ev ->
+                runCatching {
+                    val obj = ev.jsonObject
+                    val subj = obj["subject_name"]?.toString()?.trim('"') ?: obj["subject"]?.jsonObject?.get("name")?.toString()?.trim('"')
+                    val hw = obj["homework"]
+                    val text = when (hw) {
+                        is JsonObject -> hw["description"]?.toString()?.trim('"') ?: hw["text"]?.toString()?.trim('"') ?: hw["homework"]?.toString()?.trim('"')
+                        is kotlinx.serialization.json.JsonPrimitive -> hw.content
+                        else -> null
+                    }
+                    val alt = obj["homeworks"]
+                    val text2 = text ?: when (alt) {
+                        is JsonArray -> alt.mapNotNull { h -> runCatching {
+                            val ho = h.jsonObject
+                            ho["description"]?.toString()?.trim('"') ?: ho["text"]?.toString()?.trim('"')
+                        }.getOrNull() }.filter { it.isNotBlank() }.joinToString("\n").ifBlank { null }
+                        is JsonObject -> alt["description"]?.toString()?.trim('"') ?: alt["text"]?.toString()?.trim('"')
+                        else -> null
+                    }
+                    if (text2.isNullOrBlank()) return@mapNotNull null
+                    val date = obj["start_utc"]?.toString()?.trim('"') ?: obj["date"]?.toString()?.trim('"') ?: obj["begin_utc"]?.toString()?.trim('"')
+                    HomeworkItem(description = text2, subjectName = subj, date = date?.take(10))
+                }.getOrNull()
+            }
+        }
         when (el) {
             is JsonArray -> el.map { json.decodeFromJsonElement(HomeworkItem.serializer(), it) }
             is JsonObject -> {
@@ -274,7 +316,13 @@ class Api(
                 val list = resp.all()
                 if (list.isNotEmpty()) list else {
                     val payload = el["payload"]
-                    if (payload is JsonArray) payload.map { json.decodeFromJsonElement(HomeworkItem.serializer(), it) } else emptyList()
+                    if (payload is JsonArray) {
+                        val direct = payload.mapNotNull { runCatching { json.decodeFromJsonElement(HomeworkItem.serializer(), it) }.getOrNull() }
+                        if (direct.any { !it.description.isNullOrBlank() || !it.homeworkText.isNullOrBlank() }) direct else fromEvents(payload)
+                    } else {
+                        val response = el["response"]
+                        if (response is JsonArray) fromEvents(response) else emptyList()
+                    }
                 }
             }
             else -> emptyList()
@@ -291,13 +339,16 @@ class Api(
             "/api/ej/report/family/v1/progress/json?student_profile_id=$studentId&from=$f&to=$t",
             "/api/family/web/v1/programs/parallel_curriculum/grades?student_id=$studentId",
             "/api/ej/mark/family/v1/marks?student_profile_id=$studentId&from=$f&to=$t",
-            "/api/mark/family/v1/marks?student_profile_id=$studentId&from=$f&to=$t"
+            "/api/mark/family/v1/marks?student_profile_id=$studentId&from=$f&to=$t",
+            "/api/ej/partner/v1/marks?student_profile_id=$studentId&from=$f&to=$t",
+            "/api/ej/partner/v1/marks?person_id=$studentId&from=$f&to=$t",
+            "/api/eventcalendar/v1/api/events?person_ids=$studentId&begin_date=$f&end_date=$t&expand=marks,homework"
         )
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
             if (r.isSuccess) {
-                parseMarks(r.getOrNull()!!).onSuccess { return@withContext Result.success(it) }.onFailure { lastErr = it }
+                parseMarks(r.getOrNull()!!).onSuccess { if (it.isNotEmpty()) return@withContext Result.success(it) }.onFailure { lastErr = it }
             } else lastErr = r.exceptionOrNull()
         }
         Result.failure(lastErr ?: IllegalStateException("Оценки недоступны"))
@@ -327,9 +378,13 @@ class Api(
     }
 
     suspend fun getRating(studentId: String): Result<List<RatingItem>> = withContext(Dispatchers.IO) {
+        val d = java.time.LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
         val candidates = listOf(
-            "/api/ej/rating/v1/rank?student_id=$studentId",
-            "/api/ej/rating/v1/rank/ranks?student_profile_id=$studentId",
+            "/api/ej/rating/v1/rank/rank?personId=$studentId&date=$d",
+            "/api/ej/rating/v1/rank/ranks?personId=$studentId&date=$d",
+            "/api/ej/rating/v1/rank?student_id=$studentId&date=$d",
+            "/api/ej/rating/v1/rank?person_id=$studentId&date=$d",
+            "/api/ej/rating/v1/rank/ranks?student_profile_id=$studentId&date=$d",
             "/api/family/web/v1/rating?student_id=$studentId",
             "/api/family/web/v1/rating?student_profile_id=$studentId",
             "/api/ej/rating/v1/contest?student_profile_id=$studentId",
