@@ -1520,10 +1520,28 @@ fun SettingsSheet(
                         Text("Копировать summary")
                     }
                     OutlinedButton(onClick = {
-                        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-                        val f = File(dir, "diagnostics.txt")
-                        f.writeText(ApiDebug.dump())
-                        updateStatus = "Лог сохранён: ${f.absolutePath}"
+                        val txt = ApiDebug.dump()
+                        val results = mutableListOf<String>()
+                        runCatching {
+                            val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+                            val f = File(dir, "diagnostics.txt")
+                            f.writeText(txt)
+                            results += f.absolutePath
+                        }
+                        runCatching {
+                            val pub = File("/storage/emulated/0/Download/Custvnik-diagnostics.txt")
+                            pub.writeText(txt)
+                            results += pub.absolutePath
+                        }
+                        runCatching {
+                            val ext = context.getExternalFilesDir(null)
+                            if (ext != null) {
+                                val f = File(ext, "diagnostics.txt")
+                                f.writeText(txt)
+                                results += f.absolutePath
+                            }
+                        }
+                        updateStatus = if (results.isEmpty()) "Не удалось сохранить" else "Сохранено: " + results.joinToString(" | ")
                     }, modifier = Modifier.weight(1f)) {
                         Text("Сохранить")
                     }
