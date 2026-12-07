@@ -205,6 +205,19 @@ class Api(
                 ApiDebug.log("PROBE ERR $p -> ${r.exceptionOrNull()?.message?.take(140)}")
             }
         }
+        val liveCookie2 = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
+        val t2 = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookie2)?.groupValues?.get(1) ?: "" }
+        if (t2.isNotBlank()) {
+            val payload2 = decodeJwtPayload(t2)
+            if (payload2 != null) {
+                val safe2 = payload2.replace(Regex("\"(email|mail|name|given_name|family_name|middle_name|snils|phone|mobile|birthdate)\"\\s*:\\s*\"[^\"]*\""), "\"REDACTED\"")
+                ApiDebug.log("TOKEN_SUMMARY " + safe2.take(500))
+            } else {
+                ApiDebug.log("TOKEN_SUMMARY present_not_jwt len=${t2.length} head=${t2.take(30)}")
+            }
+        } else {
+            ApiDebug.log("TOKEN_SUMMARY missing")
+        }
         ApiDebug.log("=== PROBE DONE uid=$uid ===")
     }
 
