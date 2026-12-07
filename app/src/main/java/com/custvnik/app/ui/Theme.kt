@@ -5,7 +5,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val LightColors = lightColorScheme(
+private val StandardColors = lightColorScheme(
     primary = Color(0xFF5B6CFF),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFE8EBFF),
@@ -22,9 +22,28 @@ private val LightColors = lightColorScheme(
     error = Color(0xFFD95366)
 )
 
+private val M3Colors = lightColorScheme(
+    primary = Color(0xFF6750A4),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFEADDFF),
+    onPrimaryContainer = Color(0xFF21005D),
+    secondary = Color(0xFF625B71),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE8DEF8),
+    background = Color(0xFFFFFBFE),
+    onBackground = Color(0xFF1C1B1F),
+    surface = Color(0xFFFFFBFE),
+    onSurface = Color(0xFF1C1B1F),
+    surfaceVariant = Color(0xFFE7E0EC),
+    onSurfaceVariant = Color(0xFF49454F),
+    outline = Color(0xFFCAC4D0),
+    error = Color(0xFFB3261E)
+)
+
 @Composable
-fun CustvnikTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = LightColors, content = content)
+fun CustvnikTheme(style: String = "standard", content: @Composable () -> Unit) {
+    val colors = if (style == "m3") M3Colors else StandardColors
+    MaterialTheme(colorScheme = colors, content = content)
 }
 
 object C {

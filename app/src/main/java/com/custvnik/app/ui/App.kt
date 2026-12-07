@@ -430,6 +430,7 @@ fun MainShell(
     val context = LocalContext.current
     val store = remember { Store(context) }
     val savedIcon by store.icon.collectAsState(initial = "default")
+    val savedStyle by store.style.collectAsState(initial = "standard")
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(Tab.Home) }
     var state by remember { mutableStateOf(UiState(selectedStudentId = initialStudentId, savedName = initialName)) }
@@ -608,10 +609,12 @@ fun MainShell(
             if (showSettings) {
                 SettingsSheet(
                     currentIcon = savedIcon,
+                    currentStyle = savedStyle,
                     onSelectIcon = { icon ->
                         scope.launch { store.saveIcon(icon) }
                         applyAppIcon(context, icon)
                     },
+                    onSelectStyle = { st -> scope.launch { store.saveStyle(st) } },
                     onLogout = { showSettings = false; onLogout() },
                     onClose = { showSettings = false }
                 )
@@ -1248,7 +1251,9 @@ fun PortalWebPage(host: String, cookieHeader: String) {
 @Composable
 fun SettingsSheet(
     currentIcon: String,
+    currentStyle: String,
     onSelectIcon: (String) -> Unit,
+    onSelectStyle: (String) -> Unit,
     onLogout: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -1256,13 +1261,24 @@ fun SettingsSheet(
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("Настройки", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
             Spacer(Modifier.height(16.dp))
+
+            Text("Стиль", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.text)
+            Text("Внешний вид приложения", fontSize = 12.sp, color = C.muted)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconChoice(label = "Стандартная", selected = currentStyle != "m3", icon = "✨", onClick = { onSelectStyle("standard") })
+                IconChoice(label = "M3", selected = currentStyle == "m3", icon = "🎨", onClick = { onSelectStyle("m3") })
+            }
+
+            Spacer(Modifier.height(24.dp))
             Text("Иконка приложения", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.text)
             Text("Выберите иконку (может потребоваться перезапуск лаунчера)", fontSize = 12.sp, color = C.muted)
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconChoice(label = "Стандартная", selected = currentIcon != "alt", icon = "📘", onClick = { onSelectIcon("default") })
-                IconChoice(label = "Новая", selected = currentIcon == "alt", icon = "✨", onClick = { onSelectIcon("alt") })
+                IconChoice(label = "Новая", selected = currentIcon == "alt", icon = "🌟", onClick = { onSelectIcon("alt") })
             }
+
             Spacer(Modifier.height(24.dp))
             DividerLine()
             Spacer(Modifier.height(16.dp))
