@@ -216,22 +216,18 @@ class Api(
         }
         val liveCookie2 = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
         val t2 = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookie2)?.groupValues?.get(1) ?: "" }
-        val summary = buildString {
-            if (t2.isNotBlank()) {
-                val payload2 = decodeJwtPayload(t2)
-                if (payload2 != null) {
-                    val safe2 = payload2.replace(Regex("\"(email|mail|name|given_name|family_name|middle_name|snils|phone|mobile|birthdate)\"\\s*:\\s*\"[^\"]*\""), "\"REDACTED\"")
-                    append("TOKEN_SUMMARY ").append(safe2.take(500))
-                } else {
-                    append("TOKEN_SUMMARY present_not_jwt len=${t2.length} head=${t2.take(30)}")
-                }
+        if (t2.isNotBlank()) {
+            val payload2 = decodeJwtPayload(t2)
+            if (payload2 != null) {
+                val safe2 = payload2.replace(Regex("\"(email|mail|name|given_name|family_name|middle_name|snils|phone|mobile|birthdate)\"\\s*:\\s*\"[^\"]*\""), "\"REDACTED\"")
+                ApiDebug.log("TOKEN_SUMMARY " + safe2.take(500))
             } else {
-                append("TOKEN_SUMMARY missing")
+                ApiDebug.log("TOKEN_SUMMARY present_not_jwt len=${t2.length}")
             }
-            append("\n=== PROBE DONE uid=$uid ===")
+        } else {
+            ApiDebug.log("TOKEN_SUMMARY missing")
         }
-        ApiDebug.log(summary)
-        ApiDebug.setPinned(summary)
+        ApiDebug.log("=== PROBE DONE uid=$uid ===")
     }
 
     suspend fun getProfile(): Result<Profile> = withContext(Dispatchers.IO) {
