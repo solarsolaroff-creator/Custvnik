@@ -121,8 +121,33 @@ class Api(
         }
     }
 
+    private fun decodeJwtPayload(token: String): String? {
+        return runCatching {
+            val parts = token.split(".")
+            if (parts.size < 2) return null
+            val b = parts[1].replace('-', '+').replace('_', '/')
+            val pad = (4 - b.length % 4) % 4
+            val decoded = android.util.Base64.decode(b + "=".repeat(pad), android.util.Base64.DEFAULT)
+            String(decoded)
+        }.getOrNull()
+    }
+
     suspend fun probeSession() {
         var userId: String? = null
+        // log token claims (ids/roles only) for debugging
+        val liveCookie = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
+        val t = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookie)?.groupValues?.get(1) ?: "" }
+        if (t.isNotBlank()) {
+            val payload = decodeJwtPayload(t)
+            if (payload != null) {
+                val safe = payload.replace(Regex("\"(email|mail|name|given_name|family_name|middle_name|snils|phone|mobile|birthdate)\"\\s*:\\s*\"[^\"]*\""), "\"REDACTED\"")
+                ApiDebug.log("TOKEN " + safe.take(500))
+            } else {
+                ApiDebug.log("TOKEN present but not JWT (len=${t.length})")
+            }
+        } else {
+            ApiDebug.log("TOKEN missing")
+        }
         // first get userinfo to know id
         val info = getRaw("/v3/userinfo")
         if (info.isSuccess) {
