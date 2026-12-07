@@ -74,6 +74,8 @@ class JsBridge {
     fun onOk(id: String, body: String) { pending.remove(id)?.invoke(Result.success(body)) }
     @JavascriptInterface
     fun onErr(id: String, err: String) { pending.remove(id)?.invoke(Result.failure(RuntimeException(err))) }
+    @JavascriptInterface
+    fun onNet(msg: String) { ApiDebug.log("NET $msg") }
 }
 
 fun applyAppIcon(context: Context, icon: String) {
@@ -609,13 +611,18 @@ fun MainShell(
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         addJavascriptInterface(bridge, "CustvnikBridge")
+                        val sniff = "(function(){if(window.__custvnikSniff) return; window.__custvnikSniff=true; function rep(u){try{if(typeof u==='string' && (u.indexOf('/api/')>=0||u.indexOf('/v1/')>=0||u.indexOf('/v2/')>=0||u.indexOf('/v3/')>=0||u.indexOf('diary')>=0||u.indexOf('schedule')>=0||u.indexOf('homework')>=0||u.indexOf('mark')>=0)) { CustvnikBridge.onNet(String(u).substring(0,300)); }}catch(e){}} var of=window.fetch; window.fetch=function(){var u=arguments[0]; var url=(typeof u==='string'?u:(u&&u.url)||''); rep(url); return of.apply(this,arguments).then(function(r){try{rep(url+' :: '+r.status);}catch(e){} return r;});}; var xo=XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open=function(m,u){try{this.__u=u; rep(String(u));}catch(e){} return xo.apply(this,arguments);}; var xs=XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send=function(){try{var self=this; this.addEventListener('loadend', function(){try{rep(String(self.__u||'')+' :: '+self.status);}catch(e){} });}catch(e){} return xs.apply(this,arguments);};})();"
                         webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                view?.evaluateJavascript(sniff, null)
+                            }
                             override fun onPageFinished(view: WebView?, url: String?) {
+                                view?.evaluateJavascript(sniff, null)
                                 webReady.value = true
                             }
                         }
                         hiddenWebView.value = this
-                        loadUrl(api.host + "/")
+                        loadUrl(api.host + "/diary/schedule")
                     }
                 },
                 modifier = Modifier.size(1.dp).alpha(0f)
