@@ -93,14 +93,30 @@ fun AppRoot() {
     var loggedIn by remember { mutableStateOf(false) }
     var bootChecked by remember { mutableStateOf(false) }
 
-    LaunchedEffect(savedToken, savedCookie) {
-        if (!bootChecked) {
-            if (savedToken.isNotBlank() || savedCookie.isNotBlank()) {
-                token = savedToken; cookie = savedCookie; host = savedHost
-                loggedIn = true
-            }
-            bootChecked = true
+    LaunchedEffect(savedToken, savedCookie, savedHost) {
+        if (bootChecked) return@LaunchedEffect
+        val st: String? = savedToken
+        val sc: String? = savedCookie
+        val sh: String? = savedHost
+        if (st == null || sc == null || sh == null) return@LaunchedEffect
+        val h = sh.ifBlank { "https://ms-edu.tatar.ru" }
+        host = h; token = st; cookie = sc
+        if (st.isNotBlank() || sc.isNotBlank()) {
+            try {
+                val cm = CookieManager.getInstance()
+                cm.setAcceptCookie(true)
+                sc.split(";").forEach { part ->
+                    val trimmed = part.trim()
+                    if (trimmed.contains("=")) {
+                        cm.setCookie(h, trimmed)
+                        cm.setCookie("$h/", trimmed)
+                    }
+                }
+                cm.flush()
+            } catch (_: Throwable) {}
+            loggedIn = true
         }
+        bootChecked = true
     }
 
     val api = remember(host, token, cookie) { Api(host = host, token = token, cookieHeader = cookie) }
