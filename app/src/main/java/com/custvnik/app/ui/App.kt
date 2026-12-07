@@ -429,6 +429,7 @@ fun LoginWebViewSheet(
 data class UiState(
     val loading: Boolean = false,
     val error: String? = null,
+    val sessionExpired: Boolean = false,
     val profile: Profile? = null,
     val students: List<Profile> = emptyList(),
     val selectedStudentId: String = "",
@@ -477,6 +478,7 @@ fun MainShell(
             val hw = api.getHomework(sid, from, to)
             val marks = api.getMarks(sid, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(1))
             val rating = api.getRating(sid)
+            val expired = listOf(sched, hw, marks, rating).any { it.exceptionOrNull() is Api.SessionExpiredException }
             val errors = listOfNotNull(
                 if (studentId.isBlank()) "ID ученика не найден (профиль не загрузился). Показаны попытки загрузки." else null,
                 sched.exceptionOrNull()?.let { "Расписание: ${it.message}" },
@@ -485,6 +487,7 @@ fun MainShell(
             )
             state = state.copy(
                 loading = false,
+                sessionExpired = expired,
                 schedule = sched.getOrElse { emptyList() },
                 homework = hw.getOrElse { emptyList() }.sortedBy { it.dueDate() },
                 marks = marks.getOrElse { emptyList() },
@@ -606,12 +609,18 @@ fun MainShell(
                 }
             }
 
-            if (state.error != null) {
+        if (state.sessionExpired) {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.amberSoft).padding(12.dp)) {
+                Column {
+                    Text("Сессия истекла. Войдите снова через Госуслуги.", color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = onLogout, shape = RoundedCornerShape(10.dp)) { Text("Войти снова") }
+                }
+            }
+        } else if (state.error != null) {
             Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.roseSoft).padding(12.dp)) {
                 Column {
                     Text(state.error!!, color = C.rose, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text("Если данные не грузятся — откройте вкладку «Портал»: там доступен оригинальный дневник.", color = C.muted, fontSize = 12.sp)
                 }
             }
         }

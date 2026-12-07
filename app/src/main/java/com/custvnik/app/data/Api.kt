@@ -51,20 +51,30 @@ class Api(
         return b
     }
 
+    class SessionExpiredException(message: String) : Exception(message)
+
     private suspend fun getRaw(path: String): Result<String> {
-        // prefer webview fetch (uses real browser session/cookies on ms-edu.tatar.ru)
         val wf = webFetch
         if (wf != null) {
             val r = wf(path)
             if (r.isSuccess) return r
-            // fall back to okhttp
         }
         return withContext(Dispatchers.IO) {
             runCatching {
                 val url = if (path.startsWith("http")) path else "$host$path"
                 client.newCall(reqBuilder(url).get().build()).execute().use { resp ->
                     val body = resp.body?.string() ?: ""
+                    val location = resp.header("Location") ?: ""
+                    val isLoginRedirect = location.contains("login") || location.contains("esia") || location.contains("auth")
+                    if (resp.code == 401 || resp.code == 403 || (resp.code in 300..399 && isLoginRedirect)) {
+                        throw SessionExpiredException("Сессия истекла (HTTP ${resp.code}). Нужно войти снова.")
+                    }
                     if (!resp.isSuccessful) error("HTTP ${resp.code}: ${body.take(180)}")
+                    // some backends return HTML login page with 200
+                    val lower = body.take(200).lowercase()
+                    if (lower.contains("<!doctype html") && lower.contains("login")) {
+                        throw SessionExpiredException("Сессия истекла. Нужно войти снова.")
+                    }
                     body
                 }
             }
