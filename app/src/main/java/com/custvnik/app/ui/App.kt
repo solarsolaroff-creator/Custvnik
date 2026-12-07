@@ -1517,7 +1517,7 @@ fun SettingsSheet(
                         val summary = d.substringBefore("=== FULL LOG ===").trim().ifBlank { d.take(4000) }
                         clipboard.setText(AnnotatedString(summary))
                     }, modifier = Modifier.weight(1f)) {
-                        Text("Копировать")
+                        Text("Копировать summary")
                     }
                     OutlinedButton(onClick = {
                         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -1527,6 +1527,14 @@ fun SettingsSheet(
                     }, modifier = Modifier.weight(1f)) {
                         Text("Сохранить")
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = {
+                    val d = ApiDebug.dump()
+                    val lines = d.lines().filter { it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("SPA_URL") || it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") || it.startsWith("PROBE OK /v3/userinfo") }
+                    clipboard.setText(AnnotatedString(lines.joinToString("\n").ifBlank { "нет TOKEN/LS/SPA строк" }))
+                }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
+                    Text("Копировать TOKEN/LS/SPA")
                 }
                 Spacer(Modifier.height(8.dp))
                 SelectionContainer {
