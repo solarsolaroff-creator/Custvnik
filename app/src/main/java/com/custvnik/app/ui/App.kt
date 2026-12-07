@@ -643,6 +643,10 @@ fun MainShell(
                                         val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "{}"
                                         ApiDebug.log("LS ${cleaned}")
                                     }
+                                    view?.evaluateJavascript("(function(){try{function findIds(obj,depth){var out={}; if(depth>6||!obj||typeof obj!=='object') return out; var keys=['person_id','personId','student_profile_id','studentProfileId','student_id','studentId','contingent_guid','contingentGuid','contract_id','contractId','profile_id','profileId','user_id','userId','class_unit_id','classUnitId','school_id','schoolId','group_id','groupId','education_id','educationId']; for(var k in obj){try{var v=obj[k]; if(keys.indexOf(k)>=0 && v!==null && v!==undefined && String(v).length<80){out[k]=v;} if(typeof v==='object'&&v!==null){var sub=findIds(v,depth+1); for(var sk in sub){ if(out[sk]===undefined) out[sk]=sub[sk]; }} }catch(e){} } return out;} var res={}; for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i); if(!k) continue; if(k.indexOf('userinfo')>=0||k.indexOf('allGlobal')>=0||k.indexOf('allSubsystem')>=0||k.indexOf('user_data')>=0||k.indexOf('current_role')>=0||k.indexOf('profile')>=0){ try{var v=JSON.parse(localStorage.getItem(k)); var ids=findIds(v,0); if(Object.keys(ids).length) res[k]=ids;}catch(e){} } } return JSON.stringify(res).slice(0,1500);}catch(e){return String(e);}})();") { raw ->
+                                        val cleaned = raw?.trim('"')?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "{}"
+                                        ApiDebug.log("LS_IDS ${cleaned}")
+                                    }
                                 }
                                 dumpSpa()
                                 Handler(Looper.getMainLooper()).postDelayed({ dumpSpa() }, 4000)
