@@ -73,23 +73,51 @@ class Api(
         return withContext(Dispatchers.IO) {
             runCatching {
                 val url = if (path.startsWith("http")) path else "$host$path"
-                val resp = client.newCall(reqBuilder(url).get().build()).execute()
-                resp.use {
-                    val body = it.body?.string() ?: ""
-                    ApiDebug.log("${it.code} $path")
-                    val location = it.header("Location") ?: ""
-                    val isLoginRedirect = location.contains("login") || location.contains("esia") || location.contains("auth")
-                    if (it.code == 401 || it.code == 403 || (it.code in 300..399 && isLoginRedirect)) {
-                        throw SessionExpiredException("Сессия истекла (HTTP ${it.code}). Нужно войти снова.")
+                fun doReq(withAuth: Boolean): Pair<Int, String> {
+                    val b = Request.Builder().url(url)
+                        .header("Accept", "application/json, text/plain, */*")
+                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36")
+                        .header("X-Requested-With", "XMLHttpRequest")
+                        .header("Referer", "$host/")
+                        .header("Origin", host)
+                    val liveCookie = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
+                    val t = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookie)?.groupValues?.get(1) ?: "" }
+                    if (withAuth && t.isNotBlank()) {
+                        b.header("Authorization", "Bearer $t")
+                        b.header("Aupd-Token", t)
+                        b.header("aupd-token", t)
+                        b.header("X-Mes-Subsystem", "familymp")
+                        b.header("x-mes-subsystem", "familymp")
+                        b.header("Auth-Token", t)
                     }
-                    if (!it.isSuccessful) error("HTTP ${it.code}: ${body.take(180)}")
-                    val lower = body.take(200).lowercase()
-                    if (lower.contains("<!doctype html") && lower.contains("login")) {
-                        throw SessionExpiredException("Сессия истекла. Нужно войти снова.")
+                    if (liveCookie.isNotBlank()) b.header("Cookie", liveCookie)
+                    client.newCall(b.get().build()).execute().use { resp ->
+                        val body = resp.body?.string() ?: ""
+                        val location = resp.header("Location") ?: ""
+                        val isLoginRedirect = location.contains("login") || location.contains("esia") || location.contains("auth")
+                        if (resp.code in 300..399 && isLoginRedirect) {
+                            throw SessionExpiredException("Сессия истекла (HTTP ${resp.code}). Нужно войти снова.")
+                        }
+                        if ((resp.code == 401 || resp.code == 403) && (path.contains("/v3/userinfo") || path.contains("/v1/sudir") || path.contains("token/generate"))) {
+                            throw SessionExpiredException("Сессия истекла (HTTP ${resp.code}). Нужно войти снова.")
+                        }
+                        return@doReq resp.code to body
                     }
-                    body
                 }
-            }.onFailure { ApiDebug.log("ERR $path -> ${it.message}") }
+                var (code, body) = doReq(true)
+                if (code == 401 || code == 403) {
+                    ApiDebug.log("$code $path (auth) -> retry no-auth")
+                    val r2 = doReq(false)
+                    code = r2.first; body = r2.second
+                }
+                ApiDebug.log("$code $path")
+                if (code !in 200..299) error("HTTP $code: ${body.take(180)}")
+                val lower = body.take(200).lowercase()
+                if (lower.contains("<!doctype html") && lower.contains("login")) {
+                    throw SessionExpiredException("Сессия истекла. Нужно войти снова.")
+                }
+                body
+            }.onFailure { if (it !is SessionExpiredException) ApiDebug.log("ERR $path -> ${it.message}") }
         }
     }
 
