@@ -16,13 +16,22 @@ import java.util.concurrent.TimeUnit
 
 object ApiDebug {
     val lines = ArrayDeque<String>()
+    @Volatile var pinned: String = ""
     fun log(s: String) {
         synchronized(lines) {
             lines.addLast(s)
             while (lines.size > 500) lines.removeFirst()
         }
     }
-    fun dump(): String = synchronized(lines) { lines.joinToString("\n") }
+    fun setPinned(s: String) { pinned = s }
+    fun dump(): String = synchronized(lines) {
+        val body = lines.joinToString("\n")
+        val important = lines.filter { it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("SPA_URL") || it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") || it.startsWith("WF ERR /api/family") || it.startsWith("PROBE OK /v3/userinfo") }
+            .distinct()
+            .takeLast(20)
+            .joinToString("\n")
+        if (important.isBlank()) body else "=== SUMMARY (важное сверху) ===\n$important\n=== FULL LOG ===\n$body"
+    }
 }
 
 class Api(
@@ -207,18 +216,22 @@ class Api(
         }
         val liveCookie2 = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
         val t2 = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookie2)?.groupValues?.get(1) ?: "" }
-        if (t2.isNotBlank()) {
-            val payload2 = decodeJwtPayload(t2)
-            if (payload2 != null) {
-                val safe2 = payload2.replace(Regex("\"(email|mail|name|given_name|family_name|middle_name|snils|phone|mobile|birthdate)\"\\s*:\\s*\"[^\"]*\""), "\"REDACTED\"")
-                ApiDebug.log("TOKEN_SUMMARY " + safe2.take(500))
+        val summary = buildString {
+            if (t2.isNotBlank()) {
+                val payload2 = decodeJwtPayload(t2)
+                if (payload2 != null) {
+                    val safe2 = payload2.replace(Regex("\"(email|mail|name|given_name|family_name|middle_name|snils|phone|mobile|birthdate)\"\\s*:\\s*\"[^\"]*\""), "\"REDACTED\"")
+                    append("TOKEN_SUMMARY ").append(safe2.take(500))
+                } else {
+                    append("TOKEN_SUMMARY present_not_jwt len=${t2.length} head=${t2.take(30)}")
+                }
             } else {
-                ApiDebug.log("TOKEN_SUMMARY present_not_jwt len=${t2.length} head=${t2.take(30)}")
+                append("TOKEN_SUMMARY missing")
             }
-        } else {
-            ApiDebug.log("TOKEN_SUMMARY missing")
+            append("\n=== PROBE DONE uid=$uid ===")
         }
-        ApiDebug.log("=== PROBE DONE uid=$uid ===")
+        ApiDebug.log(summary)
+        ApiDebug.setPinned(summary)
     }
 
     suspend fun getProfile(): Result<Profile> = withContext(Dispatchers.IO) {
