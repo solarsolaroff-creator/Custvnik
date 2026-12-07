@@ -431,9 +431,11 @@ fun MainShell(
     val store = remember { Store(context) }
     val savedIcon by store.icon.collectAsState(initial = "default")
     val savedStyle by store.style.collectAsState(initial = "standard")
+    val savedProfileName by store.profileName.collectAsState(initial = initialName)
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(Tab.Home) }
     var state by remember { mutableStateOf(UiState(selectedStudentId = initialStudentId, savedName = initialName)) }
+    LaunchedEffect(savedProfileName) { if (savedProfileName.isNotBlank()) state = state.copy(savedName = savedProfileName) }
     var showSettings by remember { mutableStateOf(false) }
 
     fun currentStudent(): Profile? {
@@ -1235,6 +1237,27 @@ fun PortalWebPage(host: String, cookieHeader: String) {
                                 val token = Regex("aupd_token=([^;\\s]+)").find(cookies)?.groupValues?.get(1) ?: ""
                                 if (cookies.length > 10) {
                                     scope.launch { store.saveAuth(token, cookies, host) }
+                                }
+                            } catch (_: Throwable) {}
+                            // try to extract user name from page
+                            try {
+                                view?.evaluateJavascript("""(function(){
+                                  try{
+                                    var keys=['profile','user','userInfo','currentUser','student'];
+                                    for(var i=0;i<keys.length;i++){var v=localStorage.getItem(keys[i]); if(v && v.indexOf('name')>-1) return v;}
+                                    var t=document.body?document.body.innerText:'';
+                                    return t.substring(0,500);
+                                  }catch(e){return '';}
+                                })()""") { raw ->
+                                    try {
+                                        val text = raw?.replace("\\n"," ")?.replace("\"","") ?: ""
+                                        val m = Regex("last_?name\"?\s*[:=]\s*\"?([А-ЯЁA-Za-z-]{2,})").find(text)
+                                        val f = Regex("first_?name\"?\s*[:=]\s*\"?([А-ЯЁA-Za-z-]{2,})").find(text)
+                                        val name = listOfNotNull(m?.groupValues?.get(1), f?.groupValues?.get(1)).joinToString(" ")
+                                        if (name.length > 4) {
+                                            scope.launch { store.saveName(name) }
+                                        }
+                                    } catch (_: Throwable) {}
                                 }
                             } catch (_: Throwable) {}
                         }

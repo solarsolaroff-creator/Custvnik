@@ -32,6 +32,9 @@ class Store(private val context: Context) {
     suspend fun saveStudent(id: String, name: String) {
         context.dataStore.edit { it[studentIdKey] = id; it[profileNameKey] = name }
     }
+    suspend fun saveName(name: String) {
+        context.dataStore.edit { it[profileNameKey] = name }
+    }
     suspend fun saveIcon(icon: String) { context.dataStore.edit { it[iconKey] = icon } }
     suspend fun saveStyle(style: String) { context.dataStore.edit { it[styleKey] = style } }
     suspend fun clear() { context.dataStore.edit { it.clear() } }
