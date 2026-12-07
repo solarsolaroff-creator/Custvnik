@@ -504,7 +504,7 @@ fun MainShell(
                     bridge.pending[id] = { res -> timeout.removeCallbacks(runnable); if (cont.isActive) cont.resume(res) }
                     timeout.postDelayed(runnable, 20000)
                     val url = if (path.startsWith("http")) path else api.host + path
-                    val js = "(function(){var id='" + id + "';fetch('" + url.replace("'", "%27") + "',{credentials:'include',headers:{'Accept':'application/json, text/plain, */*','X-Requested-With':'XMLHttpRequest','X-Mes-Subsystem':'familymp','x-mes-subsystem':'familymp','Auth-Token':(localStorage.getItem('aupd_token')||localStorage.getItem('token')||'')}}).then(async function(r){var t=await r.text(); if(!r.ok) throw new Error('HTTP '+r.status+': '+t.slice(0,180)); return t;}).then(function(t){CustvnikBridge.onOk(id,t);}).catch(function(e){CustvnikBridge.onErr(id,String(e));});})();"
+                    val js = "(function(){var id='" + id + "';var t=localStorage.getItem('aupd_token')||localStorage.getItem('token')||localStorage.getItem('access_token')||'';var h={'Accept':'application/json, text/plain, */*','X-Requested-With':'XMLHttpRequest','X-Mes-Subsystem':'familyweb','x-mes-subsystem':'familyweb','client-type':'diary','X-Mes-Role':'student','x-mes-role':'student'}; if(t){h['Authorization']='Bearer '+t; h['Auth-Token']=t; h['Aupd-Token']=t; h['aupd-token']=t;} fetch('" + url.replace("'", "%27") + "',{credentials:'include',headers:h}).then(async function(r){var t2=await r.text(); if(!r.ok) throw new Error('HTTP '+r.status+': '+t2.slice(0,180)); return t2;}).then(function(t2){CustvnikBridge.onOk(id,t2);}).catch(function(e){CustvnikBridge.onErr(id,String(e));});})();"
                     Handler(Looper.getMainLooper()).post {
                         try { wv.evaluateJavascript(js, null) } catch (e: Throwable) {
                             bridge.pending.remove(id)?.invoke(Result.failure(e))
@@ -638,6 +638,10 @@ fun MainShell(
                                     }
                                     view?.evaluateJavascript("(function(){try{return location.href;}catch(e){return '';}})();") { raw ->
                                         ApiDebug.log("SPA_URL ${raw ?: ""}")
+                                    }
+                                    view?.evaluateJavascript("(function(){try{var o={}; for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i); if(!k) continue; var v=localStorage.getItem(k)||''; if(k.toLowerCase().indexOf('token')>=0||k.toLowerCase().indexOf('auth')>=0||k.toLowerCase().indexOf('profile')>=0||k.toLowerCase().indexOf('user')>=0||k.toLowerCase().indexOf('role')>=0){ o[k]=v.length>120?(v.substring(0,120)+'...') : v; } else { o[k]='len='+v.length; } } return JSON.stringify(o).slice(0,1200);}catch(e){return '{}';}})();") { raw ->
+                                        val cleaned = raw?.trim('"')?.replace("\"", """)?.replace("\\", "\") ?: "{}"
+                                        ApiDebug.log("LS ${cleaned}")
                                     }
                                 }
                                 dumpSpa()

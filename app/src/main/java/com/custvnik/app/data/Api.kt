@@ -74,22 +74,26 @@ class Api(
         return withContext(Dispatchers.IO) {
             runCatching {
                 val url = if (path.startsWith("http")) path else "$host$path"
-                fun doReq(withAuth: Boolean): Pair<Int, String> {
+                fun doReq(withAuth: Boolean, subsystem: String? = "familymp"): Pair<Int, String> {
                     val b = Request.Builder().url(url)
                         .header("Accept", "application/json, text/plain, */*")
                         .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36")
                         .header("X-Requested-With", "XMLHttpRequest")
                         .header("Referer", "$host/")
                         .header("Origin", host)
+                        .header("client-type", "diary")
                     val liveCookie = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
                     val t = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookie)?.groupValues?.get(1) ?: "" }
                     if (withAuth && t.isNotBlank()) {
                         b.header("Authorization", "Bearer $t")
                         b.header("Aupd-Token", t)
                         b.header("aupd-token", t)
-                        b.header("X-Mes-Subsystem", "familymp")
-                        b.header("x-mes-subsystem", "familymp")
                         b.header("Auth-Token", t)
+                        if (!subsystem.isNullOrBlank()) {
+                            b.header("X-Mes-Subsystem", subsystem)
+                            b.header("x-mes-subsystem", subsystem)
+                        }
+                        b.header("X-Mes-Role", "student")
                     }
                     if (liveCookie.isNotBlank()) b.header("Cookie", liveCookie)
                     client.newCall(b.get().build()).execute().use { resp ->
@@ -105,11 +109,21 @@ class Api(
                         return@doReq resp.code to body
                     }
                 }
-                var (code, body) = doReq(true)
+                var (code, body) = doReq(true, "familymp")
+                if (code == 401 || code == 403) {
+                    ApiDebug.log("$code $path (auth,familymp) -> retry familyweb")
+                    val r2 = doReq(true, "familyweb")
+                    code = r2.first; body = r2.second
+                }
+                if (code == 401 || code == 403) {
+                    ApiDebug.log("$code $path (auth,familyweb) -> retry no-subsystem")
+                    val r3 = doReq(true, null)
+                    code = r3.first; body = r3.second
+                }
                 if (code == 401 || code == 403) {
                     ApiDebug.log("$code $path (auth) -> retry no-auth")
-                    val r2 = doReq(false)
-                    code = r2.first; body = r2.second
+                    val r4 = doReq(false, null)
+                    code = r4.first; body = r4.second
                 }
                 ApiDebug.log("$code $path")
                 if (code !in 200..299) error("HTTP $code: ${body.take(180)}")
