@@ -1512,7 +1512,11 @@ fun SettingsSheet(
                 val clipboard = LocalClipboardManager.current
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { clipboard.setText(AnnotatedString(ApiDebug.dump())) }, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = {
+                        val d = ApiDebug.dump()
+                        val summary = d.substringBefore("=== FULL LOG ===").trim().ifBlank { d.take(4000) }
+                        clipboard.setText(AnnotatedString(summary))
+                    }, modifier = Modifier.weight(1f)) {
                         Text("Копировать")
                     }
                     OutlinedButton(onClick = {
