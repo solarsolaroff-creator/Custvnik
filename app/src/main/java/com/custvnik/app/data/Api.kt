@@ -17,7 +17,9 @@ import java.util.concurrent.TimeUnit
 class Api(
     var host: String = "https://ms-edu.tatar.ru",
     var token: String = "",
-    var cookieHeader: String = ""
+    var cookieHeader: String = "",
+    var webFetch: (suspend (String) -> Result<String>)? = null,
+    var cookieProvider: (() -> String)? = null
 ) {
     val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true; explicitNulls = false }
 
@@ -35,25 +37,36 @@ class Api(
             .header("X-Requested-With", "XMLHttpRequest")
             .header("Referer", "$host/")
             .header("Origin", host)
-        val t = token.ifBlank { Regex("aupd_token=([^;]+)").find(cookieHeader)?.groupValues?.get(1) ?: "" }
+        val liveCookie = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
+        val t = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookie)?.groupValues?.get(1) ?: "" }
         if (t.isNotBlank()) {
             b.header("Authorization", "Bearer $t")
             b.header("Aupd-Token", t)
             b.header("aupd-token", t)
             b.header("X-Mes-Subsystem", "familymp")
             b.header("x-mes-subsystem", "familymp")
+            b.header("Auth-Token", t)
         }
-        if (cookieHeader.isNotBlank()) b.header("Cookie", cookieHeader)
+        if (liveCookie.isNotBlank()) b.header("Cookie", liveCookie)
         return b
     }
 
-    private suspend fun getRaw(path: String): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
-            val url = if (path.startsWith("http")) path else "$host$path"
-            client.newCall(reqBuilder(url).get().build()).execute().use { resp ->
-                val body = resp.body?.string() ?: ""
-                if (!resp.isSuccessful) error("HTTP ${resp.code}: ${body.take(180)}")
-                body
+    private suspend fun getRaw(path: String): Result<String> {
+        // prefer webview fetch (uses real browser session/cookies on ms-edu.tatar.ru)
+        val wf = webFetch
+        if (wf != null) {
+            val r = wf(path)
+            if (r.isSuccess) return r
+            // fall back to okhttp
+        }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val url = if (path.startsWith("http")) path else "$host$path"
+                client.newCall(reqBuilder(url).get().build()).execute().use { resp ->
+                    val body = resp.body?.string() ?: ""
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}: ${body.take(180)}")
+                    body
+                }
             }
         }
     }

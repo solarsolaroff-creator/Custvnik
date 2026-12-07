@@ -15,6 +15,10 @@ import android.webkit.WebViewClient
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.Continuation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -124,7 +128,19 @@ fun AppRoot() {
         bootChecked = true
     }
 
-    val api = remember(host, token, cookie) { Api(host = host, token = token, cookieHeader = cookie) }
+    val api = remember(host, token, cookie) {
+        Api(
+            host = host,
+            token = token,
+            cookieHeader = cookie,
+            cookieProvider = {
+                try {
+                    val cm = CookieManager.getInstance()
+                    listOf(cm.getCookie(host), cm.getCookie("$host/"), cookie).filterNotNull().joinToString("; ")
+                } catch (_: Throwable) { cookie }
+            }
+        )
+    }
 
     if (!loggedIn) {
         LoginScreen(
@@ -224,19 +240,7 @@ fun LoginScreen(initialHost: String, onLogin: (host: String, token: String, cook
                         ) {
                             Icon(Icons.Rounded.VerifiedUser, null)
                             Spacer(Modifier.width(10.dp))
-                            Text("Войти через Госуслуги", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-
-                        OutlinedButton(
-                            onClick = { webViewMode = "portal"; showWebView = true; error = null },
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Icon(Icons.Rounded.Language, null, tint = C.primary)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Войти через «Моя школа»", color = C.primary, fontWeight = FontWeight.SemiBold)
+                            Text("Войти через Госуслуги (ЕСИА)", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
 
                         Spacer(Modifier.height(10.dp))
