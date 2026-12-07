@@ -14,6 +14,17 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
+object ApiDebug {
+    val lines = ArrayDeque<String>()
+    fun log(s: String) {
+        synchronized(lines) {
+            lines.addLast(s)
+            while (lines.size > 60) lines.removeFirst()
+        }
+    }
+    fun dump(): String = synchronized(lines) { lines.joinToString("\n") }
+}
+
 class Api(
     var host: String = "https://ms-edu.tatar.ru",
     var token: String = "",
@@ -62,22 +73,23 @@ class Api(
         return withContext(Dispatchers.IO) {
             runCatching {
                 val url = if (path.startsWith("http")) path else "$host$path"
-                client.newCall(reqBuilder(url).get().build()).execute().use { resp ->
-                    val body = resp.body?.string() ?: ""
-                    val location = resp.header("Location") ?: ""
+                val resp = client.newCall(reqBuilder(url).get().build()).execute()
+                resp.use {
+                    val body = it.body?.string() ?: ""
+                    ApiDebug.log("${it.code} $path")
+                    val location = it.header("Location") ?: ""
                     val isLoginRedirect = location.contains("login") || location.contains("esia") || location.contains("auth")
-                    if (resp.code == 401 || resp.code == 403 || (resp.code in 300..399 && isLoginRedirect)) {
-                        throw SessionExpiredException("Сессия истекла (HTTP ${resp.code}). Нужно войти снова.")
+                    if (it.code == 401 || it.code == 403 || (it.code in 300..399 && isLoginRedirect)) {
+                        throw SessionExpiredException("Сессия истекла (HTTP ${it.code}). Нужно войти снова.")
                     }
-                    if (!resp.isSuccessful) error("HTTP ${resp.code}: ${body.take(180)}")
-                    // some backends return HTML login page with 200
+                    if (!it.isSuccessful) error("HTTP ${it.code}: ${body.take(180)}")
                     val lower = body.take(200).lowercase()
                     if (lower.contains("<!doctype html") && lower.contains("login")) {
                         throw SessionExpiredException("Сессия истекла. Нужно войти снова.")
                     }
                     body
                 }
-            }
+            }.onFailure { ApiDebug.log("ERR $path -> ${it.message}") }
         }
     }
 

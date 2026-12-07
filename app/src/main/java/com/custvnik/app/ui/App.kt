@@ -1312,6 +1312,7 @@ fun SettingsSheet(
     onLogout: () -> Unit,
     onClose: () -> Unit
 ) {
+    var showDiag by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("Настройки", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
@@ -1337,6 +1338,16 @@ fun SettingsSheet(
             Spacer(Modifier.height(24.dp))
             DividerLine()
             Spacer(Modifier.height(16.dp))
+            OutlinedButton(onClick = { showDiag = !showDiag }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
+                Text(if (showDiag) "Скрыть диагностику" else "Диагностика")
+            }
+            if (showDiag) {
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF5F6FA)).padding(12.dp)) {
+                    Text(ApiDebug.dump().ifBlank { "Пока нет данных. Нажмите «Обновить» на главном экране." }, fontSize = 11.sp, color = C.muted)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             Button(
                 onClick = onLogout,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
