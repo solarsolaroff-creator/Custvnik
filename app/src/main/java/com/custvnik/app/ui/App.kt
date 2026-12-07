@@ -276,7 +276,7 @@ fun LoginWebViewSheet(
     onCaptured: (token: String, cookie: String) -> Unit
 ) {
     val startUrl = when (mode) {
-        "esia" -> "$host/esia/16?redirect=/"
+        "esia" -> "https://esia.gosuslugi.ru/login/"
         else -> "$host/16/"
     }
     var currentUrl by remember { mutableStateOf(startUrl) }
