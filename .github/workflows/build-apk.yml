@@ -28,11 +28,16 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug
 
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Custvnik.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: custvnik-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: Custvnik
+          path: dist/Custvnik.apk
 
       - name: Publish release
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
@@ -42,6 +47,6 @@ jobs:
           name: Latest build
           prerelease: false
           make_latest: true
-          files: app/build/outputs/apk/debug/*.apk
+          files: dist/Custvnik.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
