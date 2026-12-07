@@ -392,9 +392,10 @@ fun LoginWebViewSheet(
                                         val token = tokenValue.ifBlank { authValue }
                                         val cookieToken = Regex("aupd_token=([^;\\s]+)").find(cookies)?.groupValues?.get(1) ?: ""
                                         val finalToken = token.ifBlank { cookieToken }
-                                        val onAuthPage = url?.contains("/sign_in") == true || url?.contains("/login") == true || url?.contains("/esia/") == true
-                                        val hasSession = finalToken.isNotBlank() || cookies.contains("aupd_token") || cookies.contains("session")
-                                        if (hasSession && !onAuthPage) {
+                                        val onAuthPage = url?.contains("/sign_in") == true || url?.contains("/login") == true || url?.contains("/esia") == true
+                                        val onHost = url?.startsWith(host) == true
+                                        val hasSession = finalToken.isNotBlank() || cookies.contains("aupd_token") || cookies.contains("session") || cookies.contains("DNSID") || cookies.contains("PHPSESSID")
+                                        if (onHost && !onAuthPage && (hasSession || cookies.length > 30)) {
                                             captured = true
                                             onCaptured(finalToken, cookies)
                                         }
