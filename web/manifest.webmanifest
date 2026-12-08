@@ -1,0 +1,19 @@
+{
+  "name": "Custvnik",
+  "short_name": "Custvnik",
+  "description": "Удобный доступ к дневнику Моя школа",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFBFE",
+  "theme_color": "#6750A4",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

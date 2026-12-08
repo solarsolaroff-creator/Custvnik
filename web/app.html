@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Custvnik</title>
+  <meta name="theme-color" content="#6750A4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Custvnik">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root{--bg:#FFFBFE;--surface:#F7F2FA;--card:#fff;--text:#1C1B1F;--muted:#49454F;--primary:#6750A4;--soft:#EADDFF;--line:#E7E0EC;--rose:#B3261E;--roseSoft:#F9DEDC;--green:#386A20;--greenSoft:#DDF6C8;}
+    *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+    .wrap{max-width:900px;margin:0 auto;padding:env(safe-area-inset-top) 14px calc(90px + env(safe-area-inset-bottom));}
+    .top{display:flex;align-items:center;gap:10px;padding:14px 2px;position:sticky;top:0;background:rgba(255,251,254,.92);backdrop-filter:blur(10px);z-index:5}
+    .logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#6750A4,#D0BCFF);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;flex:0 0 auto}
+    h1{font-size:24px;margin:0;font-weight:800}.sub{color:var(--muted);font-size:12px;margin-top:2px}
+    .grow{flex:1}.btn{border:0;border-radius:16px;padding:12px 16px;font-weight:700;font-size:14px;cursor:pointer}
+    .btn.p{background:var(--primary);color:#fff}.btn.o{background:var(--surface);color:var(--text);border:1px solid var(--line)}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;margin:10px 0;box-shadow:0 2px 8px rgba(28,27,31,.04)}
+    .muted{color:var(--muted)} .err{background:var(--roseSoft);color:var(--rose);padding:12px;border-radius:16px;margin:10px 0;font-size:13px;white-space:pre-wrap}
+    .ok{background:var(--greenSoft);color:var(--green);padding:12px;border-radius:16px;margin:10px 0;font-size:13px}
+    .tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--line);display:flex;gap:6px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));backdrop-filter:blur(10px)}
+    .tab{flex:1;border:0;background:transparent;padding:10px 6px;border-radius:16px;font-size:12px;font-weight:700;color:var(--muted)}
+    .tab.active{background:var(--soft);color:var(--primary)}
+    input,textarea{width:100%;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);font:inherit;font-size:14px}
+    label{display:block;font-size:13px;font-weight:700;margin:10px 0 6px}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .pill{display:inline-block;padding:6px 10px;border-radius:999px;background:var(--soft);color:var(--primary);font-size:12px;font-weight:700}
+    .lesson{padding:12px 0;border-bottom:1px solid var(--line)} .lesson:last-child{border-bottom:0}
+    .title{font-weight:700;font-size:15px} .small{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4}
+    .mark{display:inline-block;min-width:30px;text-align:center;padding:5px 8px;border-radius:10px;background:var(--soft);color:var(--primary);font-weight:800;margin:2px}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo">📘</div>
+    <div class="grow"><h1 id="pageTitle">Custvnik</h1><div class="sub" id="pageSub">Веб-версия</div></div>
+    <button class="btn o" id="settingsBtn">⚙️</button>
+  </div>
+
+  <div id="setupCard" class="card">
+    <div style="font-weight:800;font-size:18px">Подключение</div>
+    <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 0">Для загрузки данных нужен доступ к API <code>ms-edu.tatar.ru</code>. Укажите адрес прокси (Cloudflare Worker из <code>worker.js</code>) или оставьте пустым, если эта страница уже открыта через прокси.</p>
+    <label>Адрес прокси (опционально)</label>
+    <input id="proxy" placeholder="https://your-worker.workers.dev">
+    <label>Токен aupd_token (вставьте после входа)</label>
+    <input id="token" placeholder="вставьте токен">
+    <div class="row" style="margin-top:12px">
+      <button class="btn p" id="saveSetup">Сохранить</button>
+      <a class="btn o" id="loginLink" href="https://ms-edu.tatar.ru/" target="_self" style="text-decoration:none;display:inline-block">Открыть вход</a>
+    </div>
+    <p class="small">Как получить токен: войдите в «Моя школа» в браузере, откройте инструменты разработчика/хранилище cookie и скопируйте значение <code>aupd_token</code>. (Для полноценной автоматизации нужен прокси/сервер.)</p>
+  </div>
+
+  <div id="status" class="err hidden"></div>
+  <div id="ok" class="ok hidden"></div>
+
+  <div id="tab-schedule"></div>
+  <div id="tab-homework" class="hidden"></div>
+  <div id="tab-grades" class="hidden"></div>
+  <div id="tab-rating" class="hidden"></div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="schedule">Расписание</button>
+  <button class="tab" data-tab="homework">Домашка</button>
+  <button class="tab" data-tab="grades">Оценки</button>
+  <button class="tab" data-tab="rating">Рейтинг</button>
+</div>
+
+<script>
+const $ = (id)=>document.getElementById(id);
+const state = { tab:'schedule', token: localStorage.getItem('custvnik_token')||'', proxy: localStorage.getItem('custvnik_proxy')||'', profile:null, studentId:null, days:[], hw:[], marks:[], rating:[] };
+$('token').value = state.token; $('proxy').value = state.proxy;
+$('settingsBtn').onclick = ()=> $('setupCard').classList.toggle('hidden');
+$('saveSetup').onclick = ()=>{ state.token=$('token').value.trim(); state.proxy=$('proxy').value.trim().replace(/\/$/,''); localStorage.setItem('custvnik_token',state.token); localStorage.setItem('custvnik_proxy',state.proxy); showOk('Сохранено. Загружаю...'); loadAll(); };
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.tab; document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b)); ['schedule','homework','grades','rating'].forEach(t=>$('tab-'+t).classList.toggle('hidden', t!==state.tab)); render(); });
+
+function base(){ return state.proxy || ''; }
+function showErr(m){ const e=$('status'); e.textContent=m; e.classList.toggle('hidden', !m); $('ok').classList.add('hidden'); }
+function showOk(m){ const e=$('ok'); e.textContent=m; e.classList.toggle('hidden', !m); $('status').classList.add('hidden'); }
+async function api(path){
+  const url = path.startsWith('http') ? path : base() + path;
+  const r = await fetch(url, { headers: { 'Accept':'application/json, text/plain, */*', 'Authorization': state.token ? 'Bearer '+state.token : '', 'Aupd-Token': state.token||'', 'X-Mes-Subsystem':'familyweb', 'X-Mes-Role':'student' }, credentials:'include' });
+  const text = await r.text();
+  if(!r.ok) throw new Error('HTTP '+r.status+': '+text.slice(0,160));
+  try { return JSON.parse(text); } catch { return text; }
+}
+function arr(x){ if(Array.isArray(x)) return x; if(!x||typeof x!=='object') return []; for(const k of ['activities','lessons','response','payload','data','items','homeworks','subjects','marks','list','children']) if(Array.isArray(x[k])) return x[k]; if(x.days && Array.isArray(x.days)) return x.days.flatMap(d=>[].concat(d.lessons||[],d.activities||[],d.events||[])); return []; }
+function nameOf(p){ if(!p) return 'Ученик'; if(p.name) return p.name; return [p.last_name,p.first_name,p.middle_name].filter(Boolean).join(' ')||'Ученик'; }
+
+async function loadAll(){
+  try{
+    showErr('');
+    const prof = await api('/api/family/web/v1/profile?with_children=true').catch(()=>api('/v3/userinfo'));
+    state.profile = prof;
+    const person = (prof && (prof.children?.[0] || prof.profiles?.[0])) || prof;
+    state.studentId = String(person?.student_profile_id || person?.student_id || person?.id || person?.userId || '').replace(/"/g,'');
+    $('pageSub').textContent = nameOf(person) + (state.studentId ? ' · ID '+state.studentId : '');
+    const today = new Date().toISOString().slice(0,10);
+    const from = new Date(Date.now()-14*86400000).toISOString().slice(0,10);
+    const to = new Date(Date.now()+14*86400000).toISOString().slice(0,10);
+    const [sched, hw, marks, rating] = await Promise.all([
+      api(`/api/family/web/v1/schedule/short?student_id=${encodeURIComponent(state.studentId)}&dates=${today}`).catch(e=>({__err:e.message})),
+      api(`/api/family/web/v1/homeworks?student_id=${encodeURIComponent(state.studentId)}&from=${from}&to=${to}`).catch(e=>({__err:e.message})),
+      api(`/api/family/web/v1/marks?student_id=${encodeURIComponent(state.studentId)}&from=${from}&to=${to}`).catch(e=>({__err:e.message})),
+      api(`/api/ej/rating/v1/rank/rank?personId=${encodeURIComponent(state.studentId)}&date=${today}`).catch(e=>({__err:e.message})),
+    ]);
+    state.days = sched.__err ? [] : arr(sched);
+    state.hw = hw.__err ? [] : arr(hw);
+    state.marks = marks.__err ? [] : arr(marks);
+    state.rating = rating.__err ? [] : arr(rating);
+    const errs = [sched,hw,marks,rating].filter(x=>x&&x.__err).map(x=>x.__err);
+    if(errs.length) showErr('Часть данных не загрузилась:\n'+errs.join('\n'));
+    else showOk('Данные загружены.');
+    render();
+  }catch(e){ showErr('Ошибка загрузки: '+e.message+'\n\nЕсли видите CORS/Network — нужен прокси (worker.js) или открыть страницу через этот прокси.'); }
+}
+
+function esc(s){ return String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+function render(){
+  // schedule
+  const sched = state.days;
+  $('tab-schedule').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><div><div style="font-weight:800;font-size:18px">Расписание</div><div class="small">Сегодня · ${new Date().toLocaleDateString('ru-RU')}</div></div><span class="pill">${sched.length} урок(ов)</span></div>${sched.length? '' : '<div class="small" style="margin-top:10px">Нет данных. Проверьте подключение/токен/прокси.</div>'}${sched.map((l,i)=>`<div class="lesson"><div class="title">${esc(l.subject_name||l.subject?.name||l.name||'Урок')}</div><div class="small">${esc(l.begin_time||l.time||'')} ${esc(l.room_number||l.room_name||l.room||'') ? ' · каб. '+esc(l.room_number||l.room_name||l.room) : ''} ${l.teacher ? ' · '+esc(nameOf(l.teacher)) : ''}</div>${l.homework?`<div class="small">ДЗ: ${esc(l.homework)}</div>`:''}${Array.isArray(l.marks)&&l.marks.length?`<div style="margin-top:6px">${l.marks.map(m=>`<span class="mark">${esc(m.value||m.mark_value||m.name||'')}</span>`).join('')}</div>`:''}</div>`).join('')}</div>`;
+
+  $('tab-homework').innerHTML = `<div class="card"><div style="font-weight:800;font-size:18px">Домашние задания</div>${state.hw.length? '' : '<div class="small" style="margin-top:10px">Нет данных.</div>'}${state.hw.map(h=>`<div class="lesson"><div class="title">${esc(h.subject_name||h.subject?.name||'Предмет')}</div><div class="small">${esc(h.description||h.homework||h.text||'')}</div></div>`).join('')}</div>`;
+
+  $('tab-grades').innerHTML = `<div class="card"><div style="font-weight:800;font-size:18px">Оценки</div>${state.marks.length? '' : '<div class="small" style="margin-top:10px">Нет данных.</div>'}${state.marks.map(s=>`<div class="lesson"><div class="title">${esc(s.subject_name||s.name||s.subject?.name||'Предмет')}</div><div style="margin-top:6px">${(s.marks||s.periods||[]).map(m=>`<span class="mark">${esc(m.value||m.mark_value||m.name||m.avg||'')}</span>`).join('')||'<span class="small">—</span>'}</div></div>`).join('')}</div>`;
+
+  $('tab-rating').innerHTML = `<div class="card"><div style="font-weight:800;font-size:18px">Рейтинг</div>${state.rating.length? '' : '<div class="small" style="margin-top:10px">Нет данных.</div>'}${state.rating.map((r,i)=>`<div class="lesson"><div class="title">${i+1}. ${esc(r.name||r.student_name||nameOf(r))}</div><div class="small">${esc(r.rank||r.place||'')} ${r.value? '· '+esc(r.value):''}</div></div>`).join('')}</div>`;
+}
+
+render();
+if(state.token) loadAll();
+</script>
+</body>
+</html>
