@@ -32,8 +32,13 @@ object ApiDebug {
             url.contains("avatar") -> "avatar"
             else -> return
         }
+        val preview = body.take(180).replace("\n"," ").replace("\r","")
+        log("CAPTURE $key <- ${url.take(140)} (${body.length}) :: $preview")
+        // don't overwrite a good-looking capture with an obvious error/empty
+        val bad = body.length < 10 || preview.contains(""http_status_code":4") || preview.contains(""status":4") || preview.contains("Bad Request") || preview == "[]" || preview == "{}"
+        val prev = captured[key]
+        if (bad && prev != null && prev.length > body.length) return
         if (body.length > 20) captured[key] = body.take(200000)
-        log("CAPTURE $key <- ${url.take(120)} (${body.length})")
     }
     fun dump(): String = synchronized(lines) {
         val body = lines.joinToString("\n")
