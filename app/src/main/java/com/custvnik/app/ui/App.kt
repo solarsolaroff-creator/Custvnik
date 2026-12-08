@@ -29,6 +29,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -860,7 +862,7 @@ fun MainShell(
             }
 
             if (showGifts) {
-                GiftsSheet(onClose = { showGifts = false })
+                GiftsSheet(userId = state.selectedStudentId, onClose = { showGifts = false })
             }
 
             if (showSettings) {
@@ -1545,6 +1547,7 @@ fun SettingsSheet(
     val scope = rememberCoroutineScope()
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updating by remember { mutableStateOf(false) }
+    var showDiag by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("Настройки", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
@@ -1564,7 +1567,12 @@ fun SettingsSheet(
             Spacer(Modifier.height(16.dp))
 
             Text("Обновление", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.text)
-            Text("Версия ${com.custvnik.app.BuildConfig.VERSION_NAME} (${com.custvnik.app.BuildConfig.VERSION_CODE})", fontSize = 12.sp, color = C.muted)
+            Text(
+                "Версия ${com.custvnik.app.BuildConfig.VERSION_NAME} (${com.custvnik.app.BuildConfig.VERSION_CODE})",
+                fontSize = 12.sp,
+                color = C.muted,
+                modifier = Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { showDiag = !showDiag }) }
+            )
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = {
@@ -1609,6 +1617,28 @@ fun SettingsSheet(
             if (updateStatus != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(updateStatus!!, fontSize = 12.sp, color = C.muted)
+            }
+            if (showDiag) {
+                Spacer(Modifier.height(10.dp))
+                CardBox {
+                    Text("Диагностика (скрытая)", fontWeight = FontWeight.Bold, color = C.text)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            val d = ApiDebug.dump()
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diag", d))
+                            updateStatus = "Диагностика скопирована"
+                        }) { Text("Копировать") }
+                        OutlinedButton(onClick = { showDiag = false }) { Text("Скрыть") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    SelectionContainer {
+                        Box(Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF5F6FA)).padding(10.dp).verticalScroll(rememberScrollState())) {
+                            Text(ApiDebug.dump().ifBlank { "Пока пусто" }, fontSize = 10.sp, color = C.muted)
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -1665,7 +1695,7 @@ private fun giftCatalog() = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GiftsSheet(onClose: () -> Unit) {
+fun GiftsSheet(userId: String = "", onClose: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("custvnik_gifts", Context.MODE_PRIVATE) }
     var balance by remember { mutableStateOf(prefs.getInt("balance", 500)) }
@@ -1674,10 +1704,47 @@ fun GiftsSheet(onClose: () -> Unit) {
     var msg by remember { mutableStateOf<String?>(null) }
     var opened by remember { mutableStateOf<GiftItem?>(null) }
     val catalog = remember { giftCatalog() }
+    val scope = rememberCoroutineScope()
+    val server = "https://custvnik-web-production.up.railway.app"
+    val uid = userId.ifBlank { "guest" }
+    var toUser by remember { mutableStateOf("") }
 
     fun save() {
         prefs.edit().putInt("balance", balance).putString("owned", owned.joinToString(",")).putString("showcase", showcase.joinToString(",")).apply()
     }
+
+    suspend fun serverPost(path: String, body: String): String = withContext(Dispatchers.IO) {
+        val conn = java.net.URL(server + path).openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 15000
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        stream.bufferedReader().readText()
+    }
+
+    fun syncFromServer() {
+        scope.launch {
+            runCatching {
+                val txt = withContext(Dispatchers.IO) {
+                    java.net.URL("$server/gifts/me?userId=$uid").openConnection().apply { connectTimeout = 10000; readTimeout = 10000 }.getInputStream().bufferedReader().readText()
+                }
+                val obj = org.json.JSONObject(txt)
+                balance = obj.optInt("balance", balance)
+                val arr = obj.optJSONArray("owned")
+                if (arr != null) {
+                    owned = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.optString("giftId") }.filter { it.isNotBlank() }
+                }
+                save()
+                msg = "Синхронизировано с сервером"
+            }.onFailure { msg = "Сервер недоступен, локальный режим" }
+        }
+    }
+
+    LaunchedEffect(Unit) { syncFromServer() }
 
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1722,12 +1789,32 @@ fun GiftsSheet(onClose: () -> Unit) {
                         val cost = 100
                         if (balance < cost) { msg = "Не хватает каст мани (нужно $cost)" ; return@Button }
                         val g = catalog.random()
-                        balance -= cost; owned = owned + g.id; save(); opened = g
-                        msg = "Случайный подарок куплен за $cost каст мани"
+                        scope.launch {
+                            runCatching {
+                                val txt = serverPost("/gifts/buy", "{\"userId\":\"$uid\",\"giftId\":\"${g.id}\"}")
+                                val obj = org.json.JSONObject(txt)
+                                if (obj.has("error")) { msg = obj.optString("error") } else {
+                                    balance = obj.optInt("balance", balance - cost)
+                                    val arr = obj.optJSONArray("owned")
+                                    if (arr != null) owned = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.optString("giftId") }.filter { it.isNotBlank() } else owned = owned + g.id
+                                    save(); opened = g; msg = "Случайный подарок куплен за $cost каст мани"
+                                }
+                            }.onFailure {
+                                balance -= cost; owned = owned + g.id; save(); opened = g; msg = "Случайный подарок куплен за $cost каст мани (локально)"
+                            }
+                        }
                     }, shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = C.primary)) {
                         Text("Случайный подарок (100)", fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(onClick = { balance += 100; save(); msg = "+100 каст мани (бонус)" }, shape = RoundedCornerShape(14.dp)) {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            runCatching {
+                                val txt = serverPost("/gifts/bonus", "{\"userId\":\"$uid\"}")
+                                val obj = org.json.JSONObject(txt)
+                                balance = obj.optInt("balance", balance + 100); save(); msg = "+100 каст мани (бонус)"
+                            }.onFailure { balance += 100; save(); msg = "+100 каст мани (локально)" }
+                        }
+                    }, shape = RoundedCornerShape(14.dp)) {
                         Text("+100")
                     }
                 }
@@ -1748,12 +1835,52 @@ fun GiftsSheet(onClose: () -> Unit) {
                         }
                         TextButton(onClick = {
                             if (balance < g.price) { msg = "Не хватает каст мани"; return@TextButton }
-                            balance -= g.price; owned = owned + g.id; save(); msg = "Куплено: ${g.title} ${g.emoji}"
+                            scope.launch {
+                                runCatching {
+                                    val txt = serverPost("/gifts/buy", "{\"userId\":\"$uid\",\"giftId\":\"${g.id}\"}")
+                                    val obj = org.json.JSONObject(txt)
+                                    if (obj.has("error")) { msg = obj.optString("error") } else {
+                                        balance = obj.optInt("balance", balance - g.price)
+                                        val arr = obj.optJSONArray("owned")
+                                        if (arr != null) owned = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.optString("giftId") }.filter { it.isNotBlank() } else owned = owned + g.id
+                                        save(); msg = "Куплено: ${g.title} ${g.emoji}"
+                                    }
+                                }.onFailure {
+                                    balance -= g.price; owned = owned + g.id; save(); msg = "Куплено локально: ${g.title} ${g.emoji}"
+                                }
+                            }
                         }) { Text("Купить") }
                     }
                 }
             }
 
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            runCatching {
+                                val txt = withContext(Dispatchers.IO) { java.net.URL("$server/gifts/me?userId=$uid").openConnection().apply { connectTimeout=10000; readTimeout=10000 }.getInputStream().bufferedReader().readText() }
+                                val obj = org.json.JSONObject(txt)
+                                val inbox = obj.optJSONArray("inbox")
+                                if (inbox == null || inbox.length() == 0) { msg = "Нет новых подарков"; return@launch }
+                                val g0 = inbox.optJSONObject(0)
+                                val ts = g0?.optLong("ts") ?: 0L
+                                val giftId = g0?.optString("giftId") ?: ""
+                                val from = g0?.optString("from") ?: ""
+                                val claimTxt = serverPost("/gifts/claim", "{\"userId\":\"$uid\",\"ts\":$ts}")
+                                val claimObj = org.json.JSONObject(claimTxt)
+                                if (!claimObj.has("error")) {
+                                    val g = catalog.find { it.id == giftId }
+                                    owned = owned + giftId
+                                    save()
+                                    opened = g
+                                    msg = "Подарок ${g?.emoji ?: "🎁"} получен от $from"
+                                } else msg = claimObj.optString("error")
+                            }.onFailure { msg = "Ошибка: ${it.message}" }
+                        }
+                    }) { Text("Забрать входящие") }
+                }
+            }
             item { Text("Мои подарки", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.text) }
             if (owned.isEmpty()) {
                 item { Text("Пока нет подарков. Купите первый!", color = C.muted, fontSize = 13.sp) }
@@ -1782,7 +1909,28 @@ fun GiftsSheet(onClose: () -> Unit) {
                 CardBox {
                     Text("Отправка другу", fontWeight = FontWeight.Bold, color = C.text)
                     Spacer(Modifier.height(6.dp))
-                    Text("Пока отправка работает как код: купите подарок и покажите скрин другу. Реальную отправку между аккаунтами Custvnik можно подключить через сервер (Railway) следующим шагом.", color = C.muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text("Ваш ID: $uid", color = C.muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = toUser, onValueChange = { toUser = it }, label = { Text("ID друга в Custvnik") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Text("Выберите подарок для отправки:", color = C.muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        catalog.take(4).forEach { g ->
+                            OutlinedButton(onClick = {
+                                if (toUser.isBlank()) { msg = "Введите ID друга"; return@OutlinedButton }
+                                scope.launch {
+                                    runCatching {
+                                        val txt = serverPost("/gifts/send", "{\"userId\":\"$uid\",\"toUserId\":\"${toUser.trim()}\",\"giftId\":\"${g.id}\"}")
+                                        val obj = org.json.JSONObject(txt)
+                                        if (obj.has("error")) msg = obj.optString("error") else { balance = obj.optInt("balance", balance); save(); msg = "Отправлено ${g.emoji} пользователю ${toUser.trim()}" }
+                                    }.onFailure { msg = "Ошибка отправки: ${it.message}" }
+                                }
+                            }) { Text(g.emoji) }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("Отправка работает через сервер Railway (реально между пользователями).", color = C.muted, fontSize = 12.sp)
                 }
             }
         }
