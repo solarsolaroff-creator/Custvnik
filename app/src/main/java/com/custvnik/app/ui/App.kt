@@ -1806,17 +1806,7 @@ fun GiftsSheet(userId: String = "", onClose: () -> Unit) {
                     }, shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = C.primary)) {
                         Text("Случайный подарок (100)", fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            runCatching {
-                                val txt = serverPost("/gifts/bonus", "{\"userId\":\"$uid\"}")
-                                val obj = org.json.JSONObject(txt)
-                                balance = obj.optInt("balance", balance + 100); save(); msg = "+100 каст мани (бонус)"
-                            }.onFailure { balance += 100; save(); msg = "+100 каст мани (локально)" }
-                        }
-                    }, shape = RoundedCornerShape(14.dp)) {
-                        Text("+100")
-                    }
+
                 }
             }
 
