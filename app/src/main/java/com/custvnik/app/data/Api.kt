@@ -297,8 +297,11 @@ class Api(
                 "/api/family/web/v1/schedule?student_profile_id=$sid&date_from=$d&date_to=$d",
                 "/api/family/web/v1/schedule/short?person_ids=$sid&dates=$d",
                 "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
-                "/api/eventcalendar/v1/api/events?person_ids=$sid&start_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
                 "/api/eventcalendar/v1/api/events?person_ids[]=$sid&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
+                "/api/eventcalendar/v1/api/events?person_id=$sid&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
+                "/api/eventcalendar/v1/api/events?student_id=$sid&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
+                "/api/eventcalendar/v1/api/events?person_ids=$sid&start_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
+                "/api/eventcalendar/v1/api/events?person_ids=$sid&from=$d&to=$d&expand=marks,homeworks,homework,materials",
                 "/api/ej/partner/v1/schedule?student_profile_id=$sid&date=$d",
                 "/api/ej/partner/v1/schedule?person_id=$sid&date=$d",
                 "/api/ej/partner/v1/schedule/short?student_profile_id=$sid&dates=$d"
@@ -358,6 +361,9 @@ class Api(
                 "/api/family/web/v1/homeworks/short?student_id=$sid&from=$f&to=$t",
                 "/api/family/web/v1/homeworks/short?student_profile_id=$sid&from=$f&to=$t",
                 "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$f&end_date=$t&expand=homework,marks",
+                "/api/eventcalendar/v1/api/events?person_ids[]=$sid&begin_date=$f&end_date=$t&expand=homework,marks",
+                "/api/eventcalendar/v1/api/events?person_id=$sid&begin_date=$f&end_date=$t&expand=homework,marks",
+                "/api/eventcalendar/v1/api/events?student_id=$sid&begin_date=$f&end_date=$t&expand=homework,marks",
                 "/api/ej/partner/v1/homeworks?student_profile_id=$sid&from=$f&to=$t",
                 "/api/ej/partner/v1/homeworks?person_id=$sid&from=$f&to=$t"
             )
@@ -435,7 +441,9 @@ class Api(
                 "/api/mark/family/v1/marks?student_profile_id=$sid&from=$f&to=$t",
                 "/api/ej/partner/v1/marks?student_profile_id=$sid&from=$f&to=$t",
                 "/api/ej/partner/v1/marks?person_id=$sid&from=$f&to=$t",
-                "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$f&end_date=$t&expand=marks,homework"
+                "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$f&end_date=$t&expand=marks,homework",
+                "/api/eventcalendar/v1/api/events?person_ids[]=$sid&begin_date=$f&end_date=$t&expand=marks,homework",
+                "/api/eventcalendar/v1/api/events?person_id=$sid&begin_date=$f&end_date=$t&expand=marks,homework"
             )
         }
         var lastErr: Throwable? = null
