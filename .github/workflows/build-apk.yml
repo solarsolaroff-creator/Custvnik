@@ -32,6 +32,11 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/Custvnik.apk
+          VERSION_NAME=$(grep 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/' | head -1)
+          VERSION_CODE=$(grep 'versionCode' app/build.gradle.kts | sed -E 's/.*versionCode[^0-9]*([0-9]+).*/\1/' | head -1)
+          echo "${VERSION_NAME} (${VERSION_CODE})" > dist/version.txt
+          echo "VERSION_NAME=${VERSION_NAME}" >> $GITHUB_ENV
+          echo "VERSION_CODE=${VERSION_CODE}" >> $GITHUB_ENV
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -44,9 +49,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest build
+          name: Custvnik ${{ env.VERSION_NAME }}
+          body: "Версия ${{ env.VERSION_NAME }} (code ${{ env.VERSION_CODE }})"
           prerelease: false
           make_latest: true
-          files: dist/Custvnik.apk
+          files: |
+            dist/Custvnik.apk
+            dist/version.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
