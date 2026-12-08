@@ -778,6 +778,7 @@ fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit) {
     val today = LocalDate.now()
     val fmt = DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
     val studentName = state.profile?.displayName()?.takeIf { it.isNotBlank() && it != "Ученик" } ?: state.savedName.takeIf { it.isNotBlank() } ?: "Ученик"
+    val classLabel = listOfNotNull(state.profile?.className?.takeIf { it.isNotBlank() }, state.profile?.classUnitName?.takeIf { it.isNotBlank() }, state.profile?.schoolName?.takeIf { it.isNotBlank() }, state.profile?.school?.name?.takeIf { it.isNotBlank() }).distinct().joinToString(" · ")
     val avg = state.marks.mapNotNull { it.avg().replace(',', '.').toDoubleOrNull() }.let { if (it.isEmpty()) null else it.average() }
     val hwCount = state.homework.count { it.isDone != true }
     val lessonsToday = state.schedule.size
@@ -798,6 +799,10 @@ fun HomePage(state: UiState, onGo: (Tab) -> Unit, onReload: () -> Unit) {
                     Text("Привет, ${studentName.split(" ").getOrNull(1) ?: studentName.split(" ").firstOrNull() ?: "ученик"}!", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 34.sp)
                     Spacer(Modifier.height(8.dp))
                     Text("Вот что у тебя сегодня. Всё под контролем.", color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp)
+                    if (classLabel.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(classLabel, color = Color.White.copy(alpha = 0.92f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill(today.format(fmt).replaceFirstChar { it.uppercase() }, Color.White.copy(alpha = 0.18f), Color.White)

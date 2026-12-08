@@ -289,14 +289,14 @@ class Api(
         val candidates = mutableListOf<String>()
         for (sid in idsFor(studentId)) {
             candidates += listOf(
-                "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
-                "/api/family/web/v1/schedule?student_id=$sid&date=$d",
-                "/api/family/web/v1/schedule?student_profile_id=$sid&date=$d",
-                "/api/family/web/v1/schedule?student_id=$sid&date_from=$d&date_to=$d",
-                "/api/family/web/v1/schedule?student_profile_id=$sid&date_from=$d&date_to=$d",
                 "/api/family/web/v1/schedule/short?student_id=$sid&dates=$d",
+                "/api/family/web/v1/schedule?student_id=$sid&date=$d",
+                "/api/family/web/v1/schedule?student_id=$sid&date_from=$d&date_to=$d",
                 "/api/family/web/v1/schedule/short?student_profile_id=$sid&dates=$d",
+                "/api/family/web/v1/schedule?student_profile_id=$sid&date=$d",
+                "/api/family/web/v1/schedule?student_profile_id=$sid&date_from=$d&date_to=$d",
                 "/api/family/web/v1/schedule/short?person_ids=$sid&dates=$d",
+                "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
                 "/api/ej/partner/v1/schedule?student_profile_id=$sid&date=$d",
                 "/api/ej/partner/v1/schedule?person_id=$sid&date=$d",
                 "/api/ej/partner/v1/schedule/short?student_profile_id=$sid&dates=$d"
@@ -342,16 +342,18 @@ class Api(
         val candidates = mutableListOf<String>()
         for (sid in idsFor(studentId)) {
             candidates += listOf(
+                "/api/family/web/v1/homeworks?student_id=$sid&from=$f&to=$t",
                 "/api/family/web/v1/homeworks?from=$f&to=$t&student_id=$sid",
-                "/api/family/web/v1/homeworks?from=$f&to=$t&student_profile_id=$sid",
                 "/api/family/web/v1/homeworks?student_id=$sid&date_from=$f&date_to=$t",
+                "/api/family/web/v1/homeworks?student_profile_id=$sid&from=$f&to=$t",
+                "/api/family/web/v1/homeworks?from=$f&to=$t&student_profile_id=$sid",
                 "/api/family/web/v1/homeworks?student_profile_id=$sid&date_from=$f&date_to=$t",
                 "/api/family/web/v1/homeworks/short?student_id=$sid&from=$f&to=$t",
                 "/api/family/web/v1/homeworks/short?student_profile_id=$sid&from=$f&to=$t",
                 "/api/family/web/v1/homeworks?person_ids=$sid&begin_prepared_date=$f&end_prepared_date=$t",
+                "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$f&end_date=$t&expand=homework,marks",
                 "/api/ej/partner/v1/homeworks?student_profile_id=$sid&from=$f&to=$t",
-                "/api/ej/partner/v1/homeworks?person_id=$sid&from=$f&to=$t",
-                "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$f&end_date=$t&expand=homework,marks"
+                "/api/ej/partner/v1/homeworks?person_id=$sid&from=$f&to=$t"
             )
         }
         var lastErr: Throwable? = null
