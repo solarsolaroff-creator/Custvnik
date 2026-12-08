@@ -44,17 +44,13 @@
   </div>
 
   <div id="setupCard" class="card">
-    <div style="font-weight:800;font-size:18px">Подключение</div>
-    <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 0">Для загрузки данных нужен доступ к API <code>ms-edu.tatar.ru</code>. Укажите адрес прокси (Cloudflare Worker из <code>worker.js</code>) или оставьте пустым, если эта страница уже открыта через прокси.</p>
-    <label>Адрес прокси (опционально)</label>
-    <input id="proxy" placeholder="https://your-worker.workers.dev">
-    <label>Токен aupd_token (вставьте после входа)</label>
-    <input id="token" placeholder="вставьте токен">
+    <div style="font-weight:800;font-size:18px">Вход</div>
+    <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 0">Войдите через Госуслуги. После успешной авторизации приложение само проверит вход и загрузит данные.</p>
     <div class="row" style="margin-top:12px">
-      <button class="btn p" id="saveSetup">Сохранить</button>
-      <a class="btn o" id="loginLink" href="https://ms-edu.tatar.ru/" target="_self" style="text-decoration:none;display:inline-block">Открыть вход</a>
+      <a class="btn p" id="loginLink" href="/esia/16" style="text-decoration:none;display:inline-block">Войти через Госуслуги</a>
+      <button class="btn o" id="checkBtn">Проверить вход</button>
     </div>
-    <p class="small">Как получить токен: войдите в «Моя школа» в браузере, откройте инструменты разработчика/хранилище cookie и скопируйте значение <code>aupd_token</code>. (Для полноценной автоматизации нужен прокси/сервер.)</p>
+    <p class="small" id="authHint">Проверка авторизации идёт автоматически каждые несколько секунд.</p>
   </div>
 
   <div id="status" class="err hidden"></div>
@@ -75,10 +71,9 @@
 
 <script>
 const $ = (id)=>document.getElementById(id);
-const state = { tab:'schedule', token: localStorage.getItem('custvnik_token')||'', proxy: localStorage.getItem('custvnik_proxy')||'', profile:null, studentId:null, days:[], hw:[], marks:[], rating:[] };
-$('token').value = state.token; $('proxy').value = state.proxy;
+const state = { tab:'schedule', token: localStorage.getItem('custvnik_token')||'', proxy: '', profile:null, studentId:null, days:[], hw:[], marks:[], rating:[] };
 $('settingsBtn').onclick = ()=> $('setupCard').classList.toggle('hidden');
-$('saveSetup').onclick = ()=>{ state.token=$('token').value.trim(); state.proxy=$('proxy').value.trim().replace(/\/$/,''); localStorage.setItem('custvnik_token',state.token); localStorage.setItem('custvnik_proxy',state.proxy); showOk('Сохранено. Загружаю...'); loadAll(); };
+$('checkBtn').onclick = ()=>{ showOk('Проверяю вход...'); checkAuth(true); };
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.tab; document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b)); ['schedule','homework','grades','rating'].forEach(t=>$('tab-'+t).classList.toggle('hidden', t!==state.tab)); render(); });
 
 function base(){ return state.proxy || ''; }
@@ -86,7 +81,9 @@ function showErr(m){ const e=$('status'); e.textContent=m; e.classList.toggle('h
 function showOk(m){ const e=$('ok'); e.textContent=m; e.classList.toggle('hidden', !m); $('status').classList.add('hidden'); }
 async function api(path){
   const url = path.startsWith('http') ? path : base() + path;
-  const r = await fetch(url, { headers: { 'Accept':'application/json, text/plain, */*', 'Authorization': state.token ? 'Bearer '+state.token : '', 'Aupd-Token': state.token||'', 'X-Mes-Subsystem':'familyweb', 'X-Mes-Role':'student' }, credentials:'include' });
+  const headers = { 'Accept':'application/json, text/plain, */*', 'X-Mes-Subsystem':'familyweb', 'X-Mes-Role':'student' };
+  if (state.token) { headers['Authorization'] = 'Bearer '+state.token; headers['Aupd-Token']=state.token; }
+  const r = await fetch(url, { headers, credentials:'include' });
   const text = await r.text();
   if(!r.ok) throw new Error('HTTP '+r.status+': '+text.slice(0,160));
   try { return JSON.parse(text); } catch { return text; }
@@ -119,7 +116,7 @@ async function loadAll(){
     if(errs.length) showErr('Часть данных не загрузилась:\n'+errs.join('\n'));
     else showOk('Данные загружены.');
     render();
-  }catch(e){ showErr('Ошибка загрузки: '+e.message+'\n\nЕсли видите CORS/Network — нужен прокси (worker.js) или открыть страницу через этот прокси.'); }
+  }catch(e){ showErr('Ошибка загрузки: '+e.message+'\n\nПопробуйте войти ещё раз или нажмите «Проверить вход».'); }
 }
 
 function esc(s){ return String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
@@ -135,8 +132,24 @@ function render(){
   $('tab-rating').innerHTML = `<div class="card"><div style="font-weight:800;font-size:18px">Рейтинг</div>${state.rating.length? '' : '<div class="small" style="margin-top:10px">Нет данных.</div>'}${state.rating.map((r,i)=>`<div class="lesson"><div class="title">${i+1}. ${esc(r.name||r.student_name||nameOf(r))}</div><div class="small">${esc(r.rank||r.place||'')} ${r.value? '· '+esc(r.value):''}</div></div>`).join('')}</div>`;
 }
 
+async function checkAuth(manual=false){
+  try{
+    const prof = await api('/api/family/web/v1/profile?with_children=true').catch(()=>api('/v3/userinfo'));
+    if(prof && (prof.userId || prof.id || prof.name || prof.children || prof.info)){
+      $('setupCard').classList.add('hidden');
+      showOk('Вход выполнен. Загружаю данные...');
+      await loadAll();
+      return true;
+    }
+  }catch(e){
+    if(manual) showErr('Вход не найден. Нажмите «Войти через Госуслуги», затем вернитесь сюда.');
+  }
+  return false;
+}
+
 render();
-if(state.token) loadAll();
+checkAuth(false);
+setInterval(()=>{ if(!state.studentId) checkAuth(false); }, 5000);
 </script>
 </body>
 </html>

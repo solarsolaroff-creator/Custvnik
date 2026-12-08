@@ -29,7 +29,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    const isProxy = p.startsWith('/api/') || p.startsWith('/v1/') || p.startsWith('/v2/') || p.startsWith('/v3/') || p.startsWith('/esia') || p.startsWith('/oauth');
+    const isProxy = p.startsWith('/api/') || p.startsWith('/v1/') || p.startsWith('/v2/') || p.startsWith('/v3/') || p.startsWith('/esia') || p.startsWith('/oauth') || p.startsWith('/login') || p.startsWith('/auth') || p.startsWith('/sudir') || p.startsWith('/webapi');
     if (isProxy) {
       const target = UPSTREAM + p + u.search;
       const headers = {};
@@ -42,8 +42,25 @@ const server = http.createServer(async (req, res) => {
       const body = ['GET','HEAD'].includes(req.method) ? undefined : await new Promise((resolve) => { const chunks=[]; req.on('data',c=>chunks.push(c)); req.on('end',()=>resolve(Buffer.concat(chunks))); });
       const upstream = await fetch(target, { method: req.method, headers, body, redirect: 'manual' });
       const out = {};
-      upstream.headers.forEach((v,k) => { const lk=k.toLowerCase(); if(['content-encoding','content-length','transfer-encoding','connection'].includes(lk)) return; out[k]=v; });
-      out['access-control-allow-origin'] = '*';
+      upstream.headers.forEach((v,k) => {
+        const lk=k.toLowerCase();
+        if(['content-encoding','content-length','transfer-encoding','connection'].includes(lk)) return;
+        if(lk === 'set-cookie') return; // handled below
+        if(lk === 'location') {
+          let loc = v;
+          if (loc.startsWith(UPSTREAM)) loc = loc.slice(UPSTREAM.length) || '/';
+          if (loc.startsWith('https://esia.gosuslugi.ru') || loc.startsWith('https://login.gosuslugi.ru')) { out[k]=v; return; }
+          out[k]=loc; return;
+        }
+        out[k]=v;
+      });
+      // rewrite cookies to current host
+      const setCookies = (upstream.headers.getSetCookie ? upstream.headers.getSetCookie() : (upstream.headers.raw ? upstream.headers.raw()['set-cookie'] : []) ) || [];
+      if (setCookies.length) {
+        out['set-cookie'] = setCookies.map(c => c.replace(/;\s*Domain=[^;]+/ig,'').replace(/;\s*Secure/ig,''));
+      }
+      out['access-control-allow-origin'] = req.headers.origin || '*';
+      out['access-control-allow-credentials'] = 'true';
       out['access-control-expose-headers'] = '*';
       const buf = Buffer.from(await upstream.arrayBuffer());
       return send(res, upstream.status, buf, out);
