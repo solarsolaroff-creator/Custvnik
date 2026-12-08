@@ -27,8 +27,9 @@ object ApiDebug {
         val important = lines.filter {
             it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("LS_IDS") || it.startsWith("SPA_URL") ||
             it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") ||
-            it.startsWith("PROBE OK /v3/userinfo")
-        }.distinct().takeLast(30).joinToString("\n")
+            it.startsWith("PROBE ") || it.startsWith("ALL FAILED") || it.startsWith("ERR /") || it.startsWith("OK /") ||
+            it.startsWith("ids=") || it.contains("apikey")
+        }.distinct().takeLast(60).joinToString("\n")
         if (important.isBlank()) body else "=== SUMMARY (важное сверху) ===\n" + important + "\n=== FULL LOG ===\n" + body
     }
 }
@@ -192,6 +193,7 @@ class Api(
             }
         }
         extraIds = ids.toList()
+        ApiDebug.log("ids=${extraIds.joinToString(",")}")
         val today = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
         val probes = listOf(
             "/v1/sudir/user/info",

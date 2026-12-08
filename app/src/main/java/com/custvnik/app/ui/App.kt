@@ -1517,7 +1517,7 @@ fun SettingsSheet(
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = {
                     val d = ApiDebug.dump()
-                    val lines = d.lines().filter { it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("LS_IDS") || it.startsWith("SPA_URL") || it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") || it.startsWith("PROBE OK /v3/userinfo") }
+                    val lines = d.lines().filter { it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("LS_IDS") || it.startsWith("SPA_URL") || it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") || it.startsWith("PROBE ") || it.startsWith("ALL FAILED") || it.startsWith("ERR /") || it.startsWith("OK /") || it.startsWith("ids=") || it.contains("apikey") }
                     clipboard.setText(AnnotatedString(lines.joinToString("\n").ifBlank { "нет TOKEN/LS/SPA строк" }))
                 }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
                     Text("Копировать TOKEN/LS/SPA")
