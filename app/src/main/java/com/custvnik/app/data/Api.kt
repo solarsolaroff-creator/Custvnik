@@ -297,6 +297,8 @@ class Api(
                 "/api/family/web/v1/schedule?student_profile_id=$sid&date_from=$d&date_to=$d",
                 "/api/family/web/v1/schedule/short?person_ids=$sid&dates=$d",
                 "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
+                "/api/eventcalendar/v1/api/events?person_ids=$sid&start_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
+                "/api/eventcalendar/v1/api/events?person_ids[]=$sid&begin_date=$d&end_date=$d&expand=marks,homeworks,homework,materials",
                 "/api/ej/partner/v1/schedule?student_profile_id=$sid&date=$d",
                 "/api/ej/partner/v1/schedule?person_id=$sid&date=$d",
                 "/api/ej/partner/v1/schedule/short?student_profile_id=$sid&dates=$d"
