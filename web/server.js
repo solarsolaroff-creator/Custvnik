@@ -7,6 +7,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 const UPSTREAM = 'https://ms-edu.tatar.ru';
 
+// simple in-memory gifts backend
+const giftUsers = new Map(); // key: userId -> { balance, owned:[], inbox:[] }
+function getUser(id){ if(!giftUsers.has(id)) giftUsers.set(id,{balance:500,owned:[],inbox:[]}); return giftUsers.get(id); }
+const giftCatalog = [
+  {id:'star',title:'Звезда',emoji:'⭐',price:50},{id:'fire',title:'Огонь',emoji:'🔥',price:75},{id:'cake',title:'Торт',emoji:'🎂',price:100},
+  {id:'game',title:'Геймпад',emoji:'🎮',price:150},{id:'rocket',title:'Ракета',emoji:'🚀',price:200},{id:'diamond',title:'Алмаз',emoji:'💎',price:350},
+  {id:'crown',title:'Корона',emoji:'👑',price:500},{id:'trophy',title:'Кубок',emoji:'🏆',price:700}
+];
+async function readJson(req){ return await new Promise((resolve)=>{ const chunks=[]; req.on('data',c=>chunks.push(c)); req.on('end',()=>{ try{ resolve(JSON.parse(Buffer.concat(chunks).toString()||'{}')); }catch{ resolve({}); } }); }); }
+
 const mime = {
   '.html':'text/html; charset=utf-8', '.js':'application/javascript; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.json':'application/json; charset=utf-8', '.webmanifest':'application/manifest+json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png'
@@ -27,6 +37,41 @@ const server = http.createServer(async (req, res) => {
         'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
         'access-control-allow-headers': req.headers['access-control-request-headers'] || '*'
       });
+    }
+
+    // Gifts API (real)
+    if (p.startsWith('/gifts/')) {
+      const body = await readJson(req);
+      const uid = String(body.userId || u.searchParams.get('userId') || 'anon').slice(0,80);
+      const me = getUser(uid);
+      if (p === '/gifts/catalog') return send(res,200,JSON.stringify({catalog:giftCatalog,currency:'каст мани'}),{'content-type':'application/json'});
+      if (p === '/gifts/me') return send(res,200,JSON.stringify({userId:uid,balance:me.balance,owned:me.owned,inbox:me.inbox,currency:'каст мани'}),{'content-type':'application/json'});
+      if (p === '/gifts/buy') {
+        const gift = giftCatalog.find(g=>g.id===body.giftId);
+        if(!gift) return send(res,404,JSON.stringify({error:'gift not found'}),{'content-type':'application/json'});
+        if(me.balance < gift.price) return send(res,400,JSON.stringify({error:'not enough kast mani'}),{'content-type':'application/json'});
+        me.balance -= gift.price; me.owned.push({giftId:gift.id,ts:Date.now()});
+        return send(res,200,JSON.stringify({ok:true,balance:me.balance,owned:me.owned,currency:'каст мани'}),{'content-type':'application/json'});
+      }
+      if (p === '/gifts/send') {
+        const gift = giftCatalog.find(g=>g.id===body.giftId);
+        const to = String(body.toUserId||'').slice(0,80);
+        if(!gift || !to) return send(res,400,JSON.stringify({error:'bad request'}),{'content-type':'application/json'});
+        if(me.balance < gift.price) return send(res,400,JSON.stringify({error:'not enough kast mani'}),{'content-type':'application/json'});
+        me.balance -= gift.price;
+        const rec = getUser(to);
+        rec.inbox.push({from:uid,giftId:gift.id,title:gift.title,emoji:gift.emoji,ts:Date.now()});
+        return send(res,200,JSON.stringify({ok:true,balance:me.balance,currency:'каст мани'}),{'content-type':'application/json'});
+      }
+      if (p === '/gifts/claim') {
+        const ts = Number(body.ts||0);
+        const idx = me.inbox.findIndex(x=>x.ts===ts);
+        if(idx<0) return send(res,404,JSON.stringify({error:'not found'}),{'content-type':'application/json'});
+        const [g]=me.inbox.splice(idx,1); me.owned.push({giftId:g.giftId,from:g.from,ts:Date.now()});
+        return send(res,200,JSON.stringify({ok:true,owned:me.owned,inbox:me.inbox}),{'content-type':'application/json'});
+      }
+      if (p === '/gifts/bonus') { me.balance += 100; return send(res,200,JSON.stringify({ok:true,balance:me.balance,currency:'каст мани'}),{'content-type':'application/json'}); }
+      return send(res,404,JSON.stringify({error:'unknown'}),{'content-type':'application/json'});
     }
 
     const isProxy = p.startsWith('/api/') || p.startsWith('/v1/') || p.startsWith('/v2/') || p.startsWith('/v3/') || p.startsWith('/esia') || p.startsWith('/oauth') || p.startsWith('/login') || p.startsWith('/auth') || p.startsWith('/sudir') || p.startsWith('/webapi');
