@@ -16,11 +16,24 @@ import java.util.concurrent.TimeUnit
 
 object ApiDebug {
     val lines = ArrayDeque<String>()
+    val captured = java.util.concurrent.ConcurrentHashMap<String, String>()
     fun log(s: String) {
         synchronized(lines) {
             lines.addLast(s)
             while (lines.size > 500) lines.removeFirst()
         }
+    }
+    fun putCapture(url: String, body: String) {
+        val key = when {
+            url.contains("schedule") -> "schedule"
+            url.contains("homework") -> "homework"
+            url.contains("mark") || url.contains("progress") || url.contains("grade") -> "marks"
+            url.contains("rating") || url.contains("rank") -> "rating"
+            url.contains("avatar") -> "avatar"
+            else -> return
+        }
+        if (body.length > 20) captured[key] = body.take(200000)
+        log("CAPTURE $key <- ${url.take(120)} (${body.length})")
     }
     fun dump(): String = synchronized(lines) {
         val body = lines.joinToString("\n")
@@ -28,8 +41,8 @@ object ApiDebug {
             it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("LS_IDS") || it.startsWith("SPA_URL") ||
             it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") ||
             it.startsWith("PROBE ") || it.startsWith("ALL FAILED") || it.startsWith("ERR /") || it.startsWith("OK /") ||
-            it.startsWith("ids=") || it.contains("apikey")
-        }.distinct().takeLast(60).joinToString("\n")
+            it.startsWith("ids=") || it.contains("apikey") || it.startsWith("CAPTURE")
+        }.distinct().takeLast(80).joinToString("\n")
         if (important.isBlank()) body else "=== SUMMARY (важное сверху) ===\n" + important + "\n=== FULL LOG ===\n" + body
     }
 }
@@ -285,6 +298,9 @@ class Api(
     private fun idsFor(studentId: String): List<String> = (listOf(studentId) + extraIds).filter { it.isNotBlank() && it != "0" }.distinct()
 
     suspend fun getSchedule(studentId: String, date: LocalDate): Result<List<Activity>> = withContext(Dispatchers.IO) {
+        ApiDebug.captured["schedule"]?.let { body ->
+            parseActivities(body).onSuccess { if (it.isNotEmpty()) { ApiDebug.log("OK schedule from capture (${it.size})"); return@withContext Result.success(it) } }
+        }
         val d = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val candidates = mutableListOf<String>()
         for (sid in idsFor(studentId)) {
@@ -342,6 +358,9 @@ class Api(
     }
 
     suspend fun getHomework(studentId: String, from: LocalDate, to: LocalDate): Result<List<HomeworkItem>> = withContext(Dispatchers.IO) {
+        ApiDebug.captured["homework"]?.let { body ->
+            parseHomework(body).onSuccess { if (it.isNotEmpty()) { ApiDebug.log("OK homework from capture (${it.size})"); return@withContext Result.success(it) } }
+        }
         val f = from.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val t = to.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val candidates = mutableListOf<String>()
@@ -427,6 +446,9 @@ class Api(
     }
 
     suspend fun getMarks(studentId: String, from: LocalDate, to: LocalDate): Result<List<MarksSubject>> = withContext(Dispatchers.IO) {
+        ApiDebug.captured["marks"]?.let { body ->
+            parseMarks(body).onSuccess { if (it.isNotEmpty()) { ApiDebug.log("OK marks from capture (${it.size})"); return@withContext Result.success(it) } }
+        }
         val f = from.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val t = to.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val candidates = mutableListOf<String>()

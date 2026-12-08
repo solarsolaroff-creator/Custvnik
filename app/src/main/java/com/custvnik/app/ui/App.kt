@@ -63,6 +63,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.custvnik.app.data.*
 import com.custvnik.app.R
 import androidx.compose.ui.res.painterResource
+import coil.compose.AsyncImage
 import androidx.compose.foundation.Image
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +87,8 @@ class JsBridge {
     fun onErr(id: String, err: String) { pending.remove(id)?.invoke(Result.failure(RuntimeException(err))) }
     @JavascriptInterface
     fun onNet(msg: String) { ApiDebug.log("NET $msg") }
+    @JavascriptInterface
+    fun onCapture(url: String, body: String) { ApiDebug.putCapture(url, body) }
 }
 
 fun applyAppIcon(context: Context, icon: String) {
@@ -463,7 +466,8 @@ data class UiState(
     val marks: List<MarksSubject> = emptyList(),
     val rating: List<RatingItem> = emptyList(),
     val ratingError: String? = null,
-    val savedName: String = ""
+    val savedName: String = "",
+    val avatarUrl: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -522,6 +526,16 @@ fun MainShell(
         }
     }
     LaunchedEffect(hiddenWebView.value, webReady.value) { ensureWebFetch() }
+    LaunchedEffect(webReady.value) {
+        if (webReady.value) {
+            kotlinx.coroutines.delay(5000)
+            hiddenWebView.value?.loadUrl(api.host + "/diary/homeworks/")
+            kotlinx.coroutines.delay(5000)
+            hiddenWebView.value?.loadUrl(api.host + "/diary/marks/")
+            kotlinx.coroutines.delay(5000)
+            hiddenWebView.value?.loadUrl(api.host + "/diary/schedule/")
+        }
+    }
 
     fun currentStudent(): Profile? {
         val id = state.selectedStudentId
@@ -569,7 +583,9 @@ fun MainShell(
                 val students = (p.children + p.profiles).ifEmpty { listOf(p) }
                 val chosen = initialStudentId.ifBlank { students.firstOrNull()?.bestStudentId() ?: p.bestStudentId() ?: "" }
                 val chosenName = students.find { it.bestStudentId() == chosen }?.displayName() ?: p.displayName()
-                state = state.copy(profile = p, students = students, selectedStudentId = chosen, loading = false, savedName = chosenName)
+                val avatarId = chosen.ifBlank { p.bestStudentId() ?: "" }
+                val avatarUrl = if (avatarId.isNotBlank()) "https://ms-edu.tatar.ru/api/avatar/v1/avatar/$avatarId?size=200" else ""
+                state = state.copy(profile = p, students = students, selectedStudentId = chosen, loading = false, savedName = chosenName, avatarUrl = avatarUrl)
                 onStudentRemember(chosen, chosenName)
                 loadAll(chosen, state.selectedDate)
             }.onFailure { e ->
@@ -683,7 +699,7 @@ fun MainShell(
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         addJavascriptInterface(bridge, "CustvnikBridge")
-                        val sniff = "(function(){if(window.__custvnikSniff) return; window.__custvnikSniff=true; function rep(u){try{if(typeof u==='string' && (u.indexOf('/api/')>=0||u.indexOf('/v1/')>=0||u.indexOf('/v2/')>=0||u.indexOf('/v3/')>=0||u.indexOf('diary')>=0||u.indexOf('schedule')>=0||u.indexOf('homework')>=0||u.indexOf('mark')>=0)) { CustvnikBridge.onNet(String(u).substring(0,300)); }}catch(e){}} var of=window.fetch; window.fetch=function(){var u=arguments[0]; var url=(typeof u==='string'?u:(u&&u.url)||''); rep(url); return of.apply(this,arguments).then(function(r){try{rep(url+' :: '+r.status);}catch(e){} return r;});}; var xo=XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open=function(m,u){try{this.__u=u; rep(String(u));}catch(e){} return xo.apply(this,arguments);}; var xs=XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send=function(){try{var self=this; this.addEventListener('loadend', function(){try{rep(String(self.__u||'')+' :: '+self.status);}catch(e){} });}catch(e){} return xs.apply(this,arguments);};})();"
+                        val sniff = "(function(){if(window.__custvnikSniff) return; window.__custvnikSniff=true; function ok(u){return typeof u==='string' && (u.indexOf('/api/')>=0||u.indexOf('/v1/')>=0||u.indexOf('/v2/')>=0||u.indexOf('/v3/')>=0);} function rep(u){try{if(ok(u)||(typeof u==='string'&&(u.indexOf('diary')>=0||u.indexOf('schedule')>=0||u.indexOf('homework')>=0||u.indexOf('mark')>=0))){CustvnikBridge.onNet(String(u).substring(0,300));}}catch(e){}} function cap(u,body){try{if(!ok(u)) return; var b=String(body||''); if(b.length<2||b.length>200000) return; if(u.indexOf('schedule')>=0||u.indexOf('homework')>=0||u.indexOf('mark')>=0||u.indexOf('progress')>=0||u.indexOf('grade')>=0||u.indexOf('rating')>=0||u.indexOf('rank')>=0||u.indexOf('avatar')>=0){CustvnikBridge.onCapture(String(u).substring(0,300), b);} }catch(e){}} var of=window.fetch; window.fetch=function(){var u=arguments[0]; var url=(typeof u==='string'?u:(u&&u.url)||''); rep(url); return of.apply(this,arguments).then(function(r){try{rep(url+' :: '+r.status); var c=r.clone(); c.text().then(function(t){cap(url,t);}).catch(function(){});}catch(e){} return r;});}; var xo=XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open=function(m,u){try{this.__u=u; rep(String(u));}catch(e){} return xo.apply(this,arguments);}; var xs=XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send=function(){try{var self=this; this.addEventListener('loadend', function(){try{rep(String(self.__u||'')+' :: '+self.status); cap(String(self.__u||''), self.responseText);}catch(e){} });}catch(e){} return xs.apply(this,arguments);};})();"
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                 view?.evaluateJavascript(sniff, null)
@@ -761,10 +777,19 @@ fun MainShell(
                         Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(C.primary, C.primary2))),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            (currentStudent()?.initials() ?: "У"),
-                            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp
-                        )
+                        if (state.avatarUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = state.avatarUrl,
+                                contentDescription = "Аватар",
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                        } else {
+                            Text(
+                                (currentStudent()?.initials() ?: "У"),
+                                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp
+                            )
+                        }
                     }
                 }
             }
