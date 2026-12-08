@@ -342,15 +342,19 @@ class Api(
         val candidates = mutableListOf<String>()
         for (sid in idsFor(studentId)) {
             candidates += listOf(
+                "/api/family/web/v1/homeworks?student_id=$sid&start_date=$f&end_date=$t",
+                "/api/family/web/v1/homeworks?student_id=$sid&date_begin=$f&date_end=$t",
                 "/api/family/web/v1/homeworks?student_id=$sid&from=$f&to=$t",
                 "/api/family/web/v1/homeworks?from=$f&to=$t&student_id=$sid",
                 "/api/family/web/v1/homeworks?student_id=$sid&date_from=$f&date_to=$t",
                 "/api/family/web/v1/homeworks?student_profile_id=$sid&from=$f&to=$t",
                 "/api/family/web/v1/homeworks?from=$f&to=$t&student_profile_id=$sid",
                 "/api/family/web/v1/homeworks?student_profile_id=$sid&date_from=$f&date_to=$t",
+                "/api/family/web/v1/homeworks?person_ids=$sid&begin_prepared_date=$f&end_prepared_date=$t",
+                "/api/family/web/v1/homeworks?person_ids=$sid&begin_date=$f&end_date=$t",
+                "/api/family/web/v1/homeworks?student_id=$sid",
                 "/api/family/web/v1/homeworks/short?student_id=$sid&from=$f&to=$t",
                 "/api/family/web/v1/homeworks/short?student_profile_id=$sid&from=$f&to=$t",
-                "/api/family/web/v1/homeworks?person_ids=$sid&begin_prepared_date=$f&end_prepared_date=$t",
                 "/api/eventcalendar/v1/api/events?person_ids=$sid&begin_date=$f&end_date=$t&expand=homework,marks",
                 "/api/ej/partner/v1/homeworks?student_profile_id=$sid&from=$f&to=$t",
                 "/api/ej/partner/v1/homeworks?person_id=$sid&from=$f&to=$t"
