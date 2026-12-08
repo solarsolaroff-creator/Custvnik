@@ -23,8 +23,8 @@ android {
         applicationId = "com.custvnik.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "1.5.6"
+        versionCode = 36
+        versionName = "1.5.7"
         vectorDrawables { useSupportLibrary = true }
     }
 
