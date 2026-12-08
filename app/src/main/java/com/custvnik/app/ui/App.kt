@@ -483,10 +483,6 @@ fun MainShell(
     var state by remember { mutableStateOf(UiState(selectedStudentId = initialStudentId, savedName = initialName)) }
     LaunchedEffect(savedProfileName) { if (savedProfileName.isNotBlank()) state = state.copy(savedName = savedProfileName) }
     var showSettings by remember { mutableStateOf(false) }
-    var updateAvailableVersion by remember { mutableStateOf<String?>(null) }
-    var updateDismissedVersion by remember { mutableStateOf<String?>(null) }
-    var updateInstalling by remember { mutableStateOf(false) }
-    var updateMsg by remember { mutableStateOf<String?>(null) }
 
     // Hidden WebView for same-origin API fetches (uses real browser session/cookies)
     val bridge = remember { JsBridge() }
@@ -591,62 +587,7 @@ fun MainShell(
         }
     }
 
-    fun installLatestUpdate() {
-        if (updateInstalling) return
-        updateInstalling = true
-        updateMsg = "Скачиваю обновление..."
-        scope.launch {
-            val res = withContext(Dispatchers.IO) {
-                runCatching {
-                    val url = "https://github.com/solarsolaroff-creator/Custvnik/releases/download/latest/Custvnik.apk"
-                    val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                    conn.instanceFollowRedirects = true
-                    conn.connectTimeout = 20000
-                    conn.readTimeout = 120000
-                    conn.connect()
-                    val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-                    val file = File(dir, "Custvnik-latest.apk")
-                    conn.inputStream.use { input -> file.outputStream().use { out -> input.copyTo(out) } }
-                    file
-                }
-            }
-            res.onSuccess { file ->
-                updateMsg = "Открываю установку..."
-                runCatching {
-                    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "application/vnd.android.package-archive")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
-                }.onFailure { updateMsg = "Ошибка установки: ${it.message}" }
-            }.onFailure { updateMsg = "Ошибка скачивания: ${it.message}" }
-            updateInstalling = false
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            val remote = withContext(Dispatchers.IO) {
-                runCatching {
-                    val conn = java.net.URL("https://github.com/solarsolaroff-creator/Custvnik/releases/download/latest/version.txt").openConnection() as java.net.HttpURLConnection
-                    conn.instanceFollowRedirects = true
-                    conn.connectTimeout = 10000
-                    conn.readTimeout = 10000
-                    conn.connect()
-                    if (conn.responseCode != 200) return@runCatching null
-                    conn.inputStream.bufferedReader().readText().trim()
-                }.getOrNull()
-            }
-            val remoteName = remote?.substringBefore("(")?.trim()
-            val local = com.custvnik.app.BuildConfig.VERSION_NAME
-            if (!remoteName.isNullOrBlank() && remoteName != local && remoteName != updateDismissedVersion) {
-                updateAvailableVersion = remoteName
-            }
-            kotlinx.coroutines.delay(15000)
-        }
-    }
+    // авто-проверка обновлений отключена
 
     Scaffold(
         containerColor = C.bg,
@@ -817,40 +758,6 @@ fun MainShell(
                 }
             }
 
-            if (updateAvailableVersion != null && updateAvailableVersion != updateDismissedVersion) {
-                AlertDialog(
-                    onDismissRequest = { updateDismissedVersion = updateAvailableVersion },
-                    title = {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Обновите приложение", modifier = Modifier.weight(1f), fontWeight = FontWeight.ExtraBold)
-                            IconButton(onClick = { updateDismissedVersion = updateAvailableVersion }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
-                            }
-                        }
-                    },
-                    text = {
-                        Column {
-                            Text("Доступна новая версия ${updateAvailableVersion}. У вас установлена ${com.custvnik.app.BuildConfig.VERSION_NAME}.")
-                            if (updateMsg != null) {
-                                Spacer(Modifier.height(10.dp))
-                                Text(updateMsg!!, color = C.muted, fontSize = 13.sp)
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Button(onClick = { installLatestUpdate() }, enabled = !updateInstalling, shape = RoundedCornerShape(12.dp)) {
-                            Text(if (updateInstalling) "Скачивание..." else "Обновить")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { updateDismissedVersion = updateAvailableVersion }) {
-                            Text("Отмена")
-                        }
-                    },
-                    shape = RoundedCornerShape(24.dp),
-                    containerColor = Color.White
-                )
-            }
 
             if (showSettings) {
                 SettingsSheet(
@@ -1532,7 +1439,6 @@ fun SettingsSheet(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var showDiag by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updating by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
@@ -1540,15 +1446,7 @@ fun SettingsSheet(
             Text("Настройки", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
             Spacer(Modifier.height(16.dp))
 
-            Text("Стиль", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.text)
-            Text("Внешний вид приложения", fontSize = 12.sp, color = C.muted)
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconChoice(label = "Стандарт", selected = currentStyle == "standard", icon = "✨", onClick = { onSelectStyle("standard") })
-                IconChoice(label = "Material You", selected = currentStyle != "standard", icon = "🎨", onClick = { onSelectStyle("m3") })
-            }
 
-            Spacer(Modifier.height(24.dp))
             Text("Иконка приложения", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.text)
             Text("Выберите иконку (может потребоваться перезапуск лаунчера)", fontSize = 12.sp, color = C.muted)
             Spacer(Modifier.height(14.dp))
@@ -1609,63 +1507,6 @@ fun SettingsSheet(
                 Text(updateStatus!!, fontSize = 12.sp, color = C.muted)
             }
 
-            Spacer(Modifier.height(16.dp))
-            OutlinedButton(onClick = { showDiag = !showDiag }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
-                Text(if (showDiag) "Скрыть диагностику" else "Диагностика")
-            }
-            if (showDiag) {
-                val clipboard = LocalClipboardManager.current
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = {
-                    val d = ApiDebug.dump()
-                    val lines = d.lines().filter { it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("LS_IDS") || it.startsWith("SPA_URL") || it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") || it.startsWith("PROBE ") || it.startsWith("ALL FAILED") || it.startsWith("ERR /") || it.startsWith("OK /") || it.startsWith("ids=") || it.contains("apikey") }
-                    clipboard.setText(AnnotatedString(lines.joinToString("\n").ifBlank { "нет TOKEN/LS/SPA строк" }))
-                }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
-                    Text("Копировать TOKEN/LS/SPA")
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        val d = ApiDebug.dump()
-                        val summary = d.substringBefore("=== FULL LOG ===").trim().ifBlank { d.take(4000) }
-                        clipboard.setText(AnnotatedString(summary))
-                    }, modifier = Modifier.weight(1f)) {
-                        Text("Копировать summary")
-                    }
-                    OutlinedButton(onClick = {
-                        val txt = ApiDebug.dump()
-                        val results = mutableListOf<String>()
-                        runCatching {
-                            val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-                            val f = File(dir, "diagnostics.txt")
-                            f.writeText(txt)
-                            results += f.absolutePath
-                        }
-                        runCatching {
-                            val pub = File("/storage/emulated/0/Download/Custvnik-diagnostics.txt")
-                            pub.writeText(txt)
-                            results += pub.absolutePath
-                        }
-                        runCatching {
-                            val ext = context.getExternalFilesDir(null)
-                            if (ext != null) {
-                                val f = File(ext, "diagnostics.txt")
-                                f.writeText(txt)
-                                results += f.absolutePath
-                            }
-                        }
-                        updateStatus = if (results.isEmpty()) "Не удалось сохранить" else "Сохранено: " + results.joinToString(" | ")
-                    }, modifier = Modifier.weight(1f)) {
-                        Text("Сохранить")
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                SelectionContainer {
-                    Box(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF5F6FA)).padding(12.dp).verticalScroll(rememberScrollState())) {
-                        Text(ApiDebug.dump().ifBlank { "Пока нет данных. Нажмите «Обновить» на главном экране." }, fontSize = 11.sp, color = C.muted)
-                    }
-                }
-            }
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = onLogout,
