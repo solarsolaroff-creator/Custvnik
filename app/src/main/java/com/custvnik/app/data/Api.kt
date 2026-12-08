@@ -42,12 +42,15 @@ object ApiDebug {
     }
     fun dump(): String = synchronized(lines) {
         val body = lines.joinToString("\n")
-        val important = lines.filter {
-            it.startsWith("TOKEN") || it.startsWith("LS ") || it.startsWith("LS_IDS") || it.startsWith("SPA_URL") ||
-            it.startsWith("SPA_RES") || it.startsWith("SPA_KEYS") || it.startsWith("=== PROBE DONE") ||
+        val hi = lines.filter {
+            it.startsWith("WEB OK") || it.startsWith("WEB ERR") || it.startsWith("WF OK") || it.startsWith("WF ERR") ||
             it.startsWith("PROBE ") || it.startsWith("ALL FAILED") || it.startsWith("ERR /") || it.startsWith("OK /") ||
-            it.startsWith("ids=") || it.contains("apikey") || it.startsWith("CAPTURE")
-        }.distinct().takeLast(80).joinToString("\n")
+            (it.startsWith("CAPTURE") && !it.contains("yandex")) || it.startsWith("TOKEN") || it.startsWith("ids=") || it.contains("apikey")
+        }.distinct().takeLast(120)
+        val lo = lines.filter {
+            it.startsWith("LS_IDS") || it.startsWith("SPA_URL") || it.startsWith("SPA_KEYS") || it.startsWith("LS ")
+        }.distinct().takeLast(20)
+        val important = (hi + lo).joinToString("\n")
         if (important.isBlank()) body else "=== SUMMARY (важное сверху) ===\n" + important + "\n=== FULL LOG ===\n" + body
     }
 }
