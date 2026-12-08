@@ -483,6 +483,10 @@ fun MainShell(
     var state by remember { mutableStateOf(UiState(selectedStudentId = initialStudentId, savedName = initialName)) }
     LaunchedEffect(savedProfileName) { if (savedProfileName.isNotBlank()) state = state.copy(savedName = savedProfileName) }
     var showSettings by remember { mutableStateOf(false) }
+    var updateAvailableVersion by remember { mutableStateOf<String?>(null) }
+    var updateDismissedVersion by remember { mutableStateOf<String?>(null) }
+    var updateInstalling by remember { mutableStateOf(false) }
+    var updateMsg by remember { mutableStateOf<String?>(null) }
 
     // Hidden WebView for same-origin API fetches (uses real browser session/cookies)
     val bridge = remember { JsBridge() }
@@ -587,7 +591,62 @@ fun MainShell(
         }
     }
 
-    // авто-проверка обновлений отключена
+    fun installLatestUpdate() {
+        if (updateInstalling) return
+        updateInstalling = true
+        updateMsg = "Скачиваю обновление..."
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val url = "https://github.com/solarsolaroff-creator/Custvnik/releases/download/latest/Custvnik.apk"
+                    val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    conn.instanceFollowRedirects = true
+                    conn.connectTimeout = 20000
+                    conn.readTimeout = 120000
+                    conn.connect()
+                    val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+                    val file = File(dir, "Custvnik-latest.apk")
+                    conn.inputStream.use { input -> file.outputStream().use { out -> input.copyTo(out) } }
+                    file
+                }
+            }
+            res.onSuccess { file ->
+                updateMsg = "Открываю установку..."
+                runCatching {
+                    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                }.onFailure { updateMsg = "Ошибка установки: ${it.message}" }
+            }.onFailure { updateMsg = "Ошибка скачивания: ${it.message}" }
+            updateInstalling = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val remote = withContext(Dispatchers.IO) {
+                runCatching {
+                    val conn = java.net.URL("https://github.com/solarsolaroff-creator/Custvnik/releases/download/latest/version.txt").openConnection() as java.net.HttpURLConnection
+                    conn.instanceFollowRedirects = true
+                    conn.connectTimeout = 10000
+                    conn.readTimeout = 10000
+                    conn.connect()
+                    if (conn.responseCode != 200) return@runCatching null
+                    conn.inputStream.bufferedReader().readText().trim()
+                }.getOrNull()
+            }
+            val remoteName = remote?.substringBefore("(")?.trim()
+            val local = com.custvnik.app.BuildConfig.VERSION_NAME
+            if (!remoteName.isNullOrBlank() && remoteName != local && remoteName != updateDismissedVersion) {
+                updateAvailableVersion = remoteName
+            }
+            kotlinx.coroutines.delay(15000)
+        }
+    }
 
     Scaffold(
         containerColor = C.bg,
@@ -758,6 +817,41 @@ fun MainShell(
                 }
             }
 
+
+            if (updateAvailableVersion != null && updateAvailableVersion != updateDismissedVersion) {
+                AlertDialog(
+                    onDismissRequest = { updateDismissedVersion = updateAvailableVersion },
+                    title = {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Обновите приложение", modifier = Modifier.weight(1f), fontWeight = FontWeight.ExtraBold)
+                            IconButton(onClick = { updateDismissedVersion = updateAvailableVersion }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
+                            }
+                        }
+                    },
+                    text = {
+                        Column {
+                            Text("Доступна новая версия $updateAvailableVersion. У вас установлена ${com.custvnik.app.BuildConfig.VERSION_NAME}.")
+                            if (updateMsg != null) {
+                                Spacer(Modifier.height(10.dp))
+                                Text(updateMsg!!, color = C.muted, fontSize = 13.sp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = { installLatestUpdate() }, enabled = !updateInstalling, shape = RoundedCornerShape(12.dp)) {
+                            Text(if (updateInstalling) "Скачивание..." else "Обновить")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { updateDismissedVersion = updateAvailableVersion }) {
+                            Text("Отмена")
+                        }
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = Color.White
+                )
+            }
 
             if (showSettings) {
                 SettingsSheet(
