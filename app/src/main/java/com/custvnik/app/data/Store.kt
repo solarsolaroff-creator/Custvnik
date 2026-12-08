@@ -24,7 +24,7 @@ class Store(private val context: Context) {
     val studentId: Flow<String> = context.dataStore.data.map { it[studentIdKey] ?: "" }
     val profileName: Flow<String> = context.dataStore.data.map { it[profileNameKey] ?: "" }
     val icon: Flow<String> = context.dataStore.data.map { it[iconKey] ?: "default" }
-    val style: Flow<String> = context.dataStore.data.map { it[styleKey] ?: "standard" }
+    val style: Flow<String> = context.dataStore.data.map { it[styleKey] ?: "m3" }
 
     suspend fun saveAuth(token: String, cookie: String, host: String) {
         context.dataStore.edit { it[tokenKey] = token; it[cookieKey] = cookie; it[hostKey] = host }

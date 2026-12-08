@@ -1,11 +1,14 @@
 package com.custvnik.app.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 private val StandardColors = lightColorScheme(
     primary = Color(0xFF5B6CFF),
@@ -75,14 +78,32 @@ private val M3Palette = AppPalette(
     rose = Color(0xFFB3261E), roseSoft = Color(0xFFF9DEDC), blue = Color(0xFF0061A4), blueSoft = Color(0xFFD1E4FF)
 )
 
-val LocalPalette = staticCompositionLocalOf { StandardPalette }
+val LocalPalette = staticCompositionLocalOf { M3Palette }
+
+private val StandardShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
+)
+
+private val M3ExpressiveShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(30.dp),
+    extraLarge = RoundedCornerShape(36.dp)
+)
 
 @Composable
-fun CustvnikTheme(style: String = "standard", content: @Composable () -> Unit) {
-    val colors = if (style == "m3") M3Colors else StandardColors
-    val palette = if (style == "m3") M3Palette else StandardPalette
+fun CustvnikTheme(style: String = "m3", content: @Composable () -> Unit) {
+    val useM3 = style != "standard"
+    val colors = if (useM3) M3Colors else StandardColors
+    val palette = if (useM3) M3Palette else StandardPalette
+    val shapes = if (useM3) M3ExpressiveShapes else StandardShapes
     CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = colors, content = content)
+        MaterialTheme(colorScheme = colors, shapes = shapes, content = content)
     }
 }
 

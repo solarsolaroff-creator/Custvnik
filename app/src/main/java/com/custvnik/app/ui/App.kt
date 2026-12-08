@@ -476,7 +476,7 @@ fun MainShell(
     val context = LocalContext.current
     val store = remember { Store(context) }
     val savedIcon by store.icon.collectAsState(initial = "default")
-    val savedStyle by store.style.collectAsState(initial = "standard")
+    val savedStyle by store.style.collectAsState(initial = "m3")
     val savedProfileName by store.profileName.collectAsState(initial = initialName)
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(Tab.Home) }
@@ -1448,8 +1448,8 @@ fun SettingsSheet(
             Text("Внешний вид приложения", fontSize = 12.sp, color = C.muted)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconChoice(label = "Стандартная", selected = currentStyle != "m3", icon = "✨", onClick = { onSelectStyle("standard") })
-                IconChoice(label = "M3", selected = currentStyle == "m3", icon = "🎨", onClick = { onSelectStyle("m3") })
+                IconChoice(label = "Стандарт", selected = currentStyle == "standard", icon = "✨", onClick = { onSelectStyle("standard") })
+                IconChoice(label = "Material You", selected = currentStyle != "standard", icon = "🎨", onClick = { onSelectStyle("m3") })
             }
 
             Spacer(Modifier.height(24.dp))
