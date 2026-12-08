@@ -1633,11 +1633,15 @@ fun SettingsSheet(
                         OutlinedButton(onClick = {
                             val d = ApiDebug.dump()
                             runCatching {
-                                val f = java.io.File(context.cacheDir, "custvnik-diag.txt")
-                                f.writeText(d)
-                                val pub = java.io.File("/storage/emulated/0/Download/Custvnik-diagnostics.txt")
-                                runCatching { pub.writeText(d) }
-                                updateStatus = "Сохранено: ${f.absolutePath}"
+                                val dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                                if (!dl.exists()) dl.mkdirs()
+                                val pub = java.io.File(dl, "Custvnik-diagnostics.txt")
+                                pub.writeText(d)
+                                runCatching {
+                                    val f = java.io.File(context.cacheDir, "custvnik-diag.txt")
+                                    f.writeText(d)
+                                }
+                                updateStatus = "Сохранено в Загрузки: ${pub.absolutePath}"
                             }.onFailure { updateStatus = "Ошибка сохранения: ${it.message}" }
                         }) { Text("Сохранить файлом") }
                         OutlinedButton(onClick = { showDiag = false }) { Text("Скрыть") }
