@@ -483,6 +483,7 @@ fun MainShell(
     var state by remember { mutableStateOf(UiState(selectedStudentId = initialStudentId, savedName = initialName)) }
     LaunchedEffect(savedProfileName) { if (savedProfileName.isNotBlank()) state = state.copy(savedName = savedProfileName) }
     var showSettings by remember { mutableStateOf(false) }
+    var showGifts by remember { mutableStateOf(false) }
     var updateAvailableVersion by remember { mutableStateOf<String?>(null) }
     var updateDismissedVersion by remember { mutableStateOf<String?>(null) }
     var updateInstalling by remember { mutableStateOf(false) }
@@ -745,6 +746,11 @@ fun MainShell(
                     ) { Icon(Icons.Rounded.Refresh, "Обновить", tint = C.primary) }
                     Spacer(Modifier.width(6.dp))
                     IconButton(
+                        onClick = { showGifts = true },
+                        modifier = Modifier.clip(CircleShape).background(Color.White)
+                    ) { Icon(Icons.Rounded.CardGiftcard, "Подарки", tint = C.primary) }
+                    Spacer(Modifier.width(6.dp))
+                    IconButton(
                         onClick = { showSettings = true },
                         modifier = Modifier.clip(CircleShape).background(Color.White)
                     ) { Icon(Icons.Rounded.Settings, "Настройки", tint = C.muted) }
@@ -851,6 +857,10 @@ fun MainShell(
                     shape = RoundedCornerShape(24.dp),
                     containerColor = Color.White
                 )
+            }
+
+            if (showGifts) {
+                GiftsSheet(onClose = { showGifts = false })
             }
 
             if (showSettings) {
@@ -1632,5 +1642,149 @@ fun IconChoice(label: String, selected: Boolean, icon: String, onClick: () -> Un
         ) { Text(icon, fontSize = 30.sp) }
         Spacer(Modifier.height(10.dp))
         Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) C.primary else C.text)
+    }
+}
+
+@Composable
+fun CardBox(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.surface).border(1.dp, C.line, RoundedCornerShape(20.dp)).padding(14.dp), content = content)
+}
+
+data class GiftItem(val id: String, val title: String, val emoji: String, val price: Int, val rare: String)
+
+private fun giftCatalog() = listOf(
+    GiftItem("star", "Звезда", "⭐", 50, "Обычный"),
+    GiftItem("fire", "Огонь", "🔥", 75, "Обычный"),
+    GiftItem("cake", "Торт", "🎂", 100, "Обычный"),
+    GiftItem("game", "Геймпад", "🎮", 150, "Редкий"),
+    GiftItem("rocket", "Ракета", "🚀", 200, "Редкий"),
+    GiftItem("diamond", "Алмаз", "💎", 350, "Эпик"),
+    GiftItem("crown", "Корона", "👑", 500, "Легенда"),
+    GiftItem("trophy", "Кубок", "🏆", 700, "Легенда"),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GiftsSheet(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("custvnik_gifts", Context.MODE_PRIVATE) }
+    var balance by remember { mutableStateOf(prefs.getInt("balance", 500)) }
+    var owned by remember { mutableStateOf(prefs.getString("owned", "")!!.split(",").filter { it.isNotBlank() }) }
+    var showcase by remember { mutableStateOf(prefs.getString("showcase", "")!!.split(",").filter { it.isNotBlank() }) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var opened by remember { mutableStateOf<GiftItem?>(null) }
+    val catalog = remember { giftCatalog() }
+
+    fun save() {
+        prefs.edit().putInt("balance", balance).putString("owned", owned.joinToString(",")).putString("showcase", showcase.joinToString(",")).apply()
+    }
+
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Подарки", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
+                        Text("Отправляй подарки друзьям в Custvnik", fontSize = 13.sp, color = C.muted)
+                    }
+                    Box(Modifier.clip(RoundedCornerShape(16.dp)).background(C.primarySoft).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text("$balance каст мани", color = C.primary, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    }
+                }
+            }
+
+            if (msg != null) {
+                item { Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.blueSoft).padding(12.dp)) { Text(msg!!, color = C.blue, fontSize = 13.sp) } }
+            }
+
+            item {
+                AnimatedVisibility(visible = opened != null) {
+                    val g = opened
+                    if (g != null) {
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFFFFF3E0), Color(0xFFEDE7F6)))).padding(20.dp), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(g.emoji, fontSize = 56.sp)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Вы получили: ${g.title}!", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = C.text)
+                                Spacer(Modifier.height(4.dp))
+                                Text(g.rare, color = C.muted, fontSize = 13.sp)
+                                Spacer(Modifier.height(10.dp))
+                                TextButton(onClick = { opened = null }) { Text("Круто!") }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = {
+                        val cost = 100
+                        if (balance < cost) { msg = "Не хватает каст мани (нужно $cost)" ; return@Button }
+                        val g = catalog.random()
+                        balance -= cost; owned = owned + g.id; save(); opened = g
+                        msg = "Случайный подарок куплен за $cost каст мани"
+                    }, shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = C.primary)) {
+                        Text("Случайный подарок (100)", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(onClick = { balance += 100; save(); msg = "+100 каст мани (бонус)" }, shape = RoundedCornerShape(14.dp)) {
+                        Text("+100")
+                    }
+                }
+            }
+
+            item { Text("Магазин", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.text) }
+
+            items(catalog) { g ->
+                CardBox {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(C.primarySoft), contentAlignment = Alignment.Center) {
+                            Text(g.emoji, fontSize = 26.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(g.title, fontWeight = FontWeight.Bold, color = C.text)
+                            Text("${g.rare} · ${g.price} каст мани", color = C.muted, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = {
+                            if (balance < g.price) { msg = "Не хватает каст мани"; return@TextButton }
+                            balance -= g.price; owned = owned + g.id; save(); msg = "Куплено: ${g.title} ${g.emoji}"
+                        }) { Text("Купить") }
+                    }
+                }
+            }
+
+            item { Text("Мои подарки", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.text) }
+            if (owned.isEmpty()) {
+                item { Text("Пока нет подарков. Купите первый!", color = C.muted, fontSize = 13.sp) }
+            } else {
+                items(owned.mapIndexed { idx, id -> idx to id }) { (idx, id) ->
+                    val g = catalog.find { it.id == id } ?: GiftItem(id, id, "🎁", 0, "Подарок")
+                    CardBox {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(g.emoji, fontSize = 28.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(g.title, fontWeight = FontWeight.SemiBold, color = C.text)
+                                Text(if (showcase.contains("$idx:$id")) "В витрине" else "В инвентаре", color = C.muted, fontSize = 12.sp)
+                            }
+                            TextButton(onClick = {
+                                val key = "$idx:$id"
+                                showcase = if (showcase.contains(key)) showcase - key else showcase + key
+                                save(); msg = if (showcase.contains(key)) "Добавлено в витрину" else "Убрано из витрины"
+                            }) { Text(if (showcase.contains("$idx:$id")) "Убрать" else "В витрину") }
+                        }
+                    }
+                }
+            }
+
+            item {
+                CardBox {
+                    Text("Отправка другу", fontWeight = FontWeight.Bold, color = C.text)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Пока отправка работает как код: купите подарок и покажите скрин другу. Реальную отправку между аккаунтами Custvnik можно подключить через сервер (Railway) следующим шагом.", color = C.muted, fontSize = 12.sp, lineHeight = 17.sp)
+                }
+            }
+        }
     }
 }
