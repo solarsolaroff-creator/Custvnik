@@ -511,7 +511,7 @@ fun MainShell(
                     bridge.pending[id] = { res -> timeout.removeCallbacks(runnable); if (cont.isActive) cont.resume(res) }
                     timeout.postDelayed(runnable, 20000)
                     val url = if (path.startsWith("http")) path else api.host + path
-                    val js = "(function(){var id='" + id + "';var url='" + url.replace("'", "%27") + "';function tok(){return localStorage.getItem('aupd_token')||localStorage.getItem('token')||localStorage.getItem('access_token')||localStorage.getItem('authToken')||'';} function getCookie(n){var m=document.cookie.match('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)'); return m?m.pop():'';} var t=tok()||getCookie('aupd_token')||getCookie('AUDB_TOKEN')||''; var tries=[]; function add(h){tries.push(h);} var base={'Accept':'application/json, text/plain, */*','X-Requested-With':'XMLHttpRequest','client-type':'diary'}; add(Object.assign({},base,{'X-Mes-Subsystem':'familyweb','x-mes-subsystem':'familyweb','X-Mes-Role':'student','x-mes-role':'student','Authorization':t?('Bearer '+t):'', 'Auth-Token':t,'Aupd-Token':t})); add(Object.assign({},base,{'X-Mes-Subsystem':'familymp','x-mes-subsystem':'familymp','Authorization':t?('Bearer '+t):'', 'Auth-Token':t,'Aupd-Token':t})); add(Object.assign({},base,{'Authorization':t?('Bearer '+t):'', 'Auth-Token':t,'Aupd-Token':t})); add(Object.assign({},base)); (async function(){var last=''; for(var i=0;i<tries.length;i++){var h=tries[i]; Object.keys(h).forEach(function(k){if(!h[k]) delete h[k];}); try{var r=await fetch(url,{credentials:'include',headers:h}); var tx=await r.text(); if(r.ok){CustvnikBridge.onOk(id,tx); return;} last='HTTP '+r.status+': '+tx.slice(0,180);}catch(e){last=String(e);} } CustvnikBridge.onErr(id,last||'fetch failed'); })(); })();"
+                    val js = "(function(){var id='" + id + "';var url='" + url.replace("'", "%27") + "';function tok(){return localStorage.getItem('aupd_token')||localStorage.getItem('token')||localStorage.getItem('access_token')||localStorage.getItem('authToken')||'';} function getCookie(n){var m=document.cookie.match('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)'); return m?m.pop():'';} var t=tok()||getCookie('aupd_token')||getCookie('AUDB_TOKEN')||''; var tries=[]; function add(h){tries.push(h);} var base={'Accept':'application/json, text/plain, */*','X-Requested-With':'XMLHttpRequest','client-type':'diary'}; add(Object.assign({},base,{'X-Mes-Subsystem':'familyweb','x-mes-subsystem':'familyweb','X-Mes-Role':'1','x-mes-role':'1','Profile-Id':localStorage.getItem('current_profile_id')||localStorage.getItem('profile_id')||'','Authorization':t?('Bearer '+t):'', 'Auth-Token':t,'Aupd-Token':t})); add(Object.assign({},base,{'X-Mes-Subsystem':'familyweb','x-mes-subsystem':'familyweb','X-Mes-Role':'student','x-mes-role':'student','Authorization':t?('Bearer '+t):'', 'Auth-Token':t,'Aupd-Token':t})); add(Object.assign({},base,{'X-Mes-Subsystem':'familymp','x-mes-subsystem':'familymp','Authorization':t?('Bearer '+t):'', 'Auth-Token':t,'Aupd-Token':t})); add(Object.assign({},base,{'Authorization':t?('Bearer '+t):'', 'Auth-Token':t,'Aupd-Token':t})); add(Object.assign({},base)); (async function(){var last=''; for(var i=0;i<tries.length;i++){var h=tries[i]; Object.keys(h).forEach(function(k){if(!h[k]) delete h[k];}); try{var r=await fetch(url,{credentials:'include',headers:h}); var tx=await r.text(); if(r.ok){CustvnikBridge.onOk(id,tx); return;} last='HTTP '+r.status+': '+tx.slice(0,180);}catch(e){last=String(e);} } CustvnikBridge.onErr(id,last||'fetch failed'); })(); })();"
                     Handler(Looper.getMainLooper()).post {
                         try { wv.evaluateJavascript(js, null) } catch (e: Throwable) {
                             bridge.pending.remove(id)?.invoke(Result.failure(e))
@@ -1630,6 +1630,16 @@ fun SettingsSheet(
                             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diag", d))
                             updateStatus = "Диагностика скопирована"
                         }) { Text("Копировать") }
+                        OutlinedButton(onClick = {
+                            val d = ApiDebug.dump()
+                            runCatching {
+                                val f = java.io.File(context.cacheDir, "custvnik-diag.txt")
+                                f.writeText(d)
+                                val pub = java.io.File("/storage/emulated/0/Download/Custvnik-diagnostics.txt")
+                                runCatching { pub.writeText(d) }
+                                updateStatus = "Сохранено: ${f.absolutePath}"
+                            }.onFailure { updateStatus = "Ошибка сохранения: ${it.message}" }
+                        }) { Text("Сохранить файлом") }
                         OutlinedButton(onClick = { showDiag = false }) { Text("Скрыть") }
                     }
                     Spacer(Modifier.height(8.dp))
