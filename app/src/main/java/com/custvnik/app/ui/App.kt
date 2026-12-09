@@ -1654,14 +1654,15 @@ fun SettingsSheet(
             if (showEaster) {
                 AlertDialog(
                     onDismissRequest = { showEaster = false },
-                    confirmButton = { TextButton(onClick = { showEaster = false }) { Text("Ок") } },
-                    title = { Text("Custvnik") },
+                    confirmButton = { TextButton(onClick = { showEaster = false }) { Text("Закрыть") } },
+                    title = null,
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Версия ${com.custvnik.app.BuildConfig.VERSION_NAME} (${com.custvnik.app.BuildConfig.VERSION_CODE})")
-                            Text("Клиент электронного дневника для Татарстана")
-                            Text("Сделано с заботой о учениках и родителях ✨", color = C.muted, fontSize = 12.sp)
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.easter_egg),
+                            contentDescription = "Пасхалка",
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
                     }
                 )
             }
