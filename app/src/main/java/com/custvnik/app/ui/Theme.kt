@@ -1,13 +1,16 @@
 package com.custvnik.app.ui
 
+import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 private val StandardColors = lightColorScheme(
@@ -99,8 +102,34 @@ private val M3ExpressiveShapes = Shapes(
 @Composable
 fun CustvnikTheme(style: String = "m3", content: @Composable () -> Unit) {
     val useM3 = style != "standard"
-    val colors = if (useM3) M3Colors else StandardColors
-    val palette = if (useM3) M3Palette else StandardPalette
+    val dynamic = useM3 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colors = when {
+        dynamic -> dynamicLightColorScheme(LocalContext.current)
+        useM3 -> M3Colors
+        else -> StandardColors
+    }
+    val palette = when {
+        dynamic -> AppPalette(
+            bg = colors.background,
+            surface = colors.surface,
+            text = colors.onSurface,
+            muted = colors.onSurfaceVariant,
+            line = colors.outlineVariant,
+            primary = colors.primary,
+            primary2 = colors.secondary,
+            primarySoft = colors.primaryContainer,
+            green = Color(0xFF386A20),
+            greenSoft = Color(0xFFDDF6C8),
+            amber = Color(0xFF7A5900),
+            amberSoft = Color(0xFFFFDEA6),
+            rose = colors.error,
+            roseSoft = colors.errorContainer,
+            blue = colors.tertiary,
+            blueSoft = colors.tertiaryContainer
+        )
+        useM3 -> M3Palette
+        else -> StandardPalette
+    }
     val shapes = if (useM3) M3ExpressiveShapes else StandardShapes
     CompositionLocalProvider(LocalPalette provides palette) {
         MaterialTheme(colorScheme = colors, shapes = shapes, content = content)
