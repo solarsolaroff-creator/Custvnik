@@ -1711,8 +1711,11 @@ fun SettingsSheet(
                                             conn.outputStream.use { it.write(body.toByteArray()) }
                                             val code = conn.responseCode
                                             val txt = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText().orEmpty()
-                                            if (code !in 200..299) error("HTTP $code: $txt")
-                                            val id = org.json.JSONObject(txt).optString("id")
+                                            if (code !in 200..299) error("HTTP $code: ${txt.take(120)}")
+                                            val json = runCatching { org.json.JSONObject(txt) }.getOrNull()
+                                                ?: error("Сервер диагностики не обновлён. Нажмите «Копировать» и пришлите лог сюда.")
+                                            val id = json.optString("id")
+                                            if (id.isBlank()) error("Сервер не вернул id. Нажмите «Копировать» и пришлите лог сюда.")
                                             "https://custvnik-web-production.up.railway.app/diag/$id"
                                         }
                                     }
@@ -1720,7 +1723,11 @@ fun SettingsSheet(
                                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diag", link))
                                         updateStatus = "Ссылка скопирована: $link"
-                                    }.onFailure { updateStatus = "Ошибка отправки: ${it.message}" }
+                                    }.onFailure { e ->
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diag", d))
+                                        updateStatus = "Не отправилось: ${e.message}. Диагностика скопирована — вставьте сюда."
+                                    }
                                 }
                             }) { Text("Отправить мне") }
                             OutlinedButton(onClick = { showDiag = false }) { Text("Скрыть") }
