@@ -45,12 +45,14 @@ object ApiDebug {
         val hi = lines.filter {
             it.startsWith("WEB OK") || it.startsWith("WEB ERR") || it.startsWith("WF OK") || it.startsWith("WF ERR") ||
             it.startsWith("PROBE ") || it.startsWith("ALL FAILED") || it.startsWith("ERR /") || it.startsWith("OK /") ||
-            (it.startsWith("CAPTURE") && !it.contains("yandex")) || it.startsWith("TOKEN") || it.startsWith("ids=") || it.contains("apikey")
+            (it.startsWith("CAPTURE") && !it.contains("yandex") && (it.contains("schedule") || it.contains("homework") || it.contains("mark") || it.contains("eventcalendar") || it.contains("HDR:"))) ||
+            it.startsWith("TOKEN") || it.startsWith("ids=")
         }.distinct().takeLast(120)
+        val hi2 = lines.filter { it.startsWith("CAPTURE rating") && it.contains("HDR:") }.distinct().takeLast(10)
         val lo = lines.filter {
             it.startsWith("LS_IDS") || it.startsWith("SPA_URL") || it.startsWith("SPA_KEYS") || it.startsWith("LS ")
         }.distinct().takeLast(20)
-        val important = (hi + lo).joinToString("\n")
+        val important = (hi + hi2 + lo).joinToString("\n")
         if (important.isBlank()) body else "=== SUMMARY (важное сверху) ===\n" + important + "\n=== FULL LOG ===\n" + body
     }
 }
