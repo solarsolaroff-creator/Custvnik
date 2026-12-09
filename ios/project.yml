@@ -1,0 +1,27 @@
+name: Custvnik
+options:
+  bundleIdPrefix: com.custvnik
+settings:
+  base:
+    SWIFT_VERSION: 5.10
+    IPHONEOS_DEPLOYMENT_TARGET: 16.0
+targets:
+  Custvnik:
+    type: application
+    platform: iOS
+    sources:
+      - path: Custvnik
+    resources:
+      - path: Custvnik/easter_egg.png
+    info:
+      path: Custvnik/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.custvnik.app
+        MARKETING_VERSION: 1.0.0
+        CURRENT_PROJECT_VERSION: 1
+        TARGETED_DEVICE_FAMILY: "1,2"
