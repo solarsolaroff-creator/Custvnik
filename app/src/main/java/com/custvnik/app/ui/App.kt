@@ -1671,56 +1671,60 @@ fun SettingsSheet(
                 CardBox {
                     Text("Диагностика (скрытая)", fontWeight = FontWeight.Bold, color = C.text)
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            val d = ApiDebug.dump()
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diag", d))
-                            updateStatus = "Диагностика скопирована"
-                        }) { Text("Копировать") }
-                        OutlinedButton(onClick = {
-                            val d = ApiDebug.dump()
-                            runCatching {
-                                val dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-                                if (!dl.exists()) dl.mkdirs()
-                                val pub = java.io.File(dl, "Custvnik-diagnostics.txt")
-                                pub.writeText(d)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                val d = ApiDebug.dump()
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diag", d))
+                                updateStatus = "Диагностика скопирована"
+                            }) { Text("Копировать") }
+                            OutlinedButton(onClick = {
+                                val d = ApiDebug.dump()
                                 runCatching {
-                                    val f = java.io.File(context.cacheDir, "custvnik-diag.txt")
-                                    f.writeText(d)
-                                }
-                                updateStatus = "Сохранено в Загрузки: ${pub.absolutePath}"
-                            }.onFailure { updateStatus = "Ошибка сохранения: ${it.message}" }
-                        }) { Text("Сохранить файлом") }
-                        OutlinedButton(onClick = {
-                            val d = ApiDebug.dump()
-                            updateStatus = "Отправляю диагностику..."
-                            scope.launch {
-                                val res = withContext(Dispatchers.IO) {
+                                    val dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                                    if (!dl.exists()) dl.mkdirs()
+                                    val pub = java.io.File(dl, "Custvnik-diagnostics.txt")
+                                    pub.writeText(d)
                                     runCatching {
-                                        val conn = java.net.URL("https://custvnik-web-production.up.railway.app/diag/upload").openConnection() as java.net.HttpURLConnection
-                                        conn.requestMethod = "POST"
-                                        conn.setRequestProperty("Content-Type", "application/json")
-                                        conn.doOutput = true
-                                        conn.connectTimeout = 15000
-                                        conn.readTimeout = 20000
-                                        val body = org.json.JSONObject().put("app", "android").put("text", d).toString()
-                                        conn.outputStream.use { it.write(body.toByteArray()) }
-                                        val code = conn.responseCode
-                                        val txt = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText().orEmpty()
-                                        if (code !in 200..299) error("HTTP $code: $txt")
-                                        val id = org.json.JSONObject(txt).optString("id")
-                                        "https://custvnik-web-production.up.railway.app/diag/$id"
+                                        val f = java.io.File(context.cacheDir, "custvnik-diag.txt")
+                                        f.writeText(d)
                                     }
+                                    updateStatus = "Сохранено в Загрузки: ${pub.absolutePath}"
+                                }.onFailure { updateStatus = "Ошибка сохранения: ${it.message}" }
+                            }) { Text("В файл") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                val d = ApiDebug.dump()
+                                updateStatus = "Отправляю диагностику..."
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val conn = java.net.URL("https://custvnik-web-production.up.railway.app/diag/upload").openConnection() as java.net.HttpURLConnection
+                                            conn.requestMethod = "POST"
+                                            conn.setRequestProperty("Content-Type", "application/json")
+                                            conn.doOutput = true
+                                            conn.connectTimeout = 15000
+                                            conn.readTimeout = 20000
+                                            val body = org.json.JSONObject().put("app", "android").put("text", d).toString()
+                                            conn.outputStream.use { it.write(body.toByteArray()) }
+                                            val code = conn.responseCode
+                                            val txt = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText().orEmpty()
+                                            if (code !in 200..299) error("HTTP $code: $txt")
+                                            val id = org.json.JSONObject(txt).optString("id")
+                                            "https://custvnik-web-production.up.railway.app/diag/$id"
+                                        }
+                                    }
+                                    res.onSuccess { link ->
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diag", link))
+                                        updateStatus = "Ссылка скопирована: $link"
+                                    }.onFailure { updateStatus = "Ошибка отправки: ${it.message}" }
                                 }
-                                res.onSuccess { link ->
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diag", link))
-                                    updateStatus = "Ссылка скопирована: $link"
-                                }.onFailure { updateStatus = "Ошибка отправки: ${it.message}" }
-                            }
-                        }) { Text("Отправить") }
-                        OutlinedButton(onClick = { showDiag = false }) { Text("Скрыть") }
+                            }) { Text("Отправить мне") }
+                            OutlinedButton(onClick = { showDiag = false }) { Text("Скрыть") }
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     SelectionContainer {
