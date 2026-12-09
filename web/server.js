@@ -9,6 +9,8 @@ const UPSTREAM = 'https://ms-edu.tatar.ru';
 
 // simple in-memory gifts backend
 const giftUsers = new Map(); // key: userId -> { balance, owned:[], inbox:[] }
+const diagStore = new Map(); // id -> {text, ts, app}
+function makeId(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
 function getUser(id){ if(!giftUsers.has(id)) giftUsers.set(id,{balance:500,owned:[],inbox:[]}); return giftUsers.get(id); }
 const giftCatalog = [
   {id:'star',title:'Звезда',emoji:'⭐',price:50},{id:'fire',title:'Огонь',emoji:'🔥',price:75},{id:'cake',title:'Торт',emoji:'🎂',price:100},
@@ -37,6 +39,23 @@ const server = http.createServer(async (req, res) => {
         'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
         'access-control-allow-headers': req.headers['access-control-request-headers'] || '*'
       });
+    }
+
+    // Diagnostics upload (for debugging)
+    if (p === '/diag/upload' && req.method === 'POST') {
+      const body = await readJson(req);
+      const text = String(body.text || '').slice(0, 400000);
+      if (!text) return send(res, 400, JSON.stringify({error:'empty'}), {'content-type':'application/json'});
+      const id = makeId();
+      diagStore.set(id, { text, ts: Date.now(), app: String(body.app||'').slice(0,40) });
+      while (diagStore.size > 50) diagStore.delete(diagStore.keys().next().value);
+      return send(res, 200, JSON.stringify({ok:true,id,url:`/diag/${id}`}), {'content-type':'application/json'});
+    }
+    if (p.startsWith('/diag/') && req.method === 'GET') {
+      const id = p.slice('/diag/'.length).trim();
+      const item = diagStore.get(id);
+      if (!item) return send(res, 404, 'not found', {'content-type':'text/plain; charset=utf-8'});
+      return send(res, 200, item.text, {'content-type':'text/plain; charset=utf-8'});
     }
 
     // Gifts API (real)
