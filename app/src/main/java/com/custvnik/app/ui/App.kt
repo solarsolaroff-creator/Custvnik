@@ -1575,6 +1575,7 @@ fun SettingsSheet(
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updating by remember { mutableStateOf(false) }
     var showDiag by remember { mutableStateOf(false) }
+    var showEaster by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("Настройки", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
@@ -1598,7 +1599,12 @@ fun SettingsSheet(
                 "Версия ${com.custvnik.app.BuildConfig.VERSION_NAME} (${com.custvnik.app.BuildConfig.VERSION_CODE})",
                 fontSize = 12.sp,
                 color = C.muted,
-                modifier = Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { showDiag = !showDiag }) }
+                modifier = Modifier.pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { showEaster = true },
+                        onLongPress = { showDiag = !showDiag }
+                    )
+                }
             )
             Spacer(Modifier.height(10.dp))
             Button(
@@ -1644,6 +1650,20 @@ fun SettingsSheet(
             if (updateStatus != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(updateStatus!!, fontSize = 12.sp, color = C.muted)
+            }
+            if (showEaster) {
+                AlertDialog(
+                    onDismissRequest = { showEaster = false },
+                    confirmButton = { TextButton(onClick = { showEaster = false }) { Text("Ок") } },
+                    title = { Text("Custvnik") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Версия ${com.custvnik.app.BuildConfig.VERSION_NAME} (${com.custvnik.app.BuildConfig.VERSION_CODE})")
+                            Text("Клиент электронного дневника для Татарстана")
+                            Text("Сделано с заботой о учениках и родителях ✨", color = C.muted, fontSize = 12.sp)
+                        }
+                    }
+                )
             }
             if (showDiag) {
                 Spacer(Modifier.height(10.dp))
