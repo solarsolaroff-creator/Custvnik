@@ -1689,17 +1689,37 @@ fun SettingsSheet(
                                     Box(
                                         Modifier.size(width = 46.dp, height = 34.dp).clickable { easterMin = true },
                                         contentAlignment = Alignment.Center
-                                    ) { Text("—", fontSize = 14.sp, color = Color(0xFF111111)) }
+                                    ) {
+                                        androidx.compose.foundation.Canvas(Modifier.size(10.dp, 10.dp)) {
+                                            drawLine(Color(0xFF111111), start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f), end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2f), strokeWidth = 1.5f)
+                                        }
+                                    }
                                     // maximize/restore
                                     Box(
                                         Modifier.size(width = 46.dp, height = 34.dp).clickable { easterMax = !easterMax },
                                         contentAlignment = Alignment.Center
-                                    ) { Text(if (easterMax) "❐" else "□", fontSize = 14.sp, color = Color(0xFF111111)) }
+                                    ) {
+                                        androidx.compose.foundation.Canvas(Modifier.size(10.dp, 10.dp)) {
+                                            if (easterMax) {
+                                                // restore: two overlapping squares
+                                                drawRect(Color(0xFF111111), topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.28f, 0f), size = androidx.compose.ui.geometry.Size(size.width * 0.72f, size.height * 0.72f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+                                                drawRect(Color(0xFFFFFFFF), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * 0.28f), size = androidx.compose.ui.geometry.Size(size.width * 0.72f, size.height * 0.72f))
+                                                drawRect(Color(0xFF111111), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * 0.28f), size = androidx.compose.ui.geometry.Size(size.width * 0.72f, size.height * 0.72f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+                                            } else {
+                                                drawRect(Color(0xFF111111), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+                                            }
+                                        }
+                                    }
                                     // close
                                     Box(
                                         Modifier.size(width = 46.dp, height = 34.dp).background(Color(0xFFE81123)).clickable { showEaster = false; easterMin = false; easterMax = false },
                                         contentAlignment = Alignment.Center
-                                    ) { Text("✕", fontSize = 14.sp, color = Color.White) }
+                                    ) {
+                                        androidx.compose.foundation.Canvas(Modifier.size(10.dp, 10.dp)) {
+                                            drawLine(Color.White, start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(size.width, size.height), strokeWidth = 1.6f)
+                                            drawLine(Color.White, start = androidx.compose.ui.geometry.Offset(size.width, 0f), end = androidx.compose.ui.geometry.Offset(0f, size.height), strokeWidth = 1.6f)
+                                        }
+                                    }
                                 }
                                 Box(
                                     Modifier
