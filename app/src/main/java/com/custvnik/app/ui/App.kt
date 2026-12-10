@@ -1658,12 +1658,15 @@ fun SettingsSheet(
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         Surface(
                             onClick = { easterMin = false },
-                            shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp),
-                            color = Color(0xFFEDEDED),
-                            shadowElevation = 6.dp
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            tonalElevation = 6.dp,
+                            shadowElevation = 4.dp
                         ) {
-                            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("🖼️ custvnik.exe", fontSize = 13.sp, color = Color(0xFF222222), fontWeight = FontWeight.Medium)
+                            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Image, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                Spacer(Modifier.width(8.dp))
+                                Text("custvnik.png", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -1673,66 +1676,45 @@ fun SettingsSheet(
                         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = !easterMax)
                     ) {
                         Surface(
-                            modifier = if (easterMax) Modifier.fillMaxSize() else Modifier.fillMaxWidth().padding(8.dp),
-                            shape = if (easterMax) RoundedCornerShape(0.dp) else RoundedCornerShape(8.dp),
-                            color = Color(0xFFF0F0F0),
-                            shadowElevation = 12.dp
+                            modifier = if (easterMax) Modifier.fillMaxSize() else Modifier.fillMaxWidth().padding(12.dp),
+                            shape = if (easterMax) RoundedCornerShape(0.dp) else RoundedCornerShape(28.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            tonalElevation = 6.dp,
+                            shadowElevation = 8.dp
                         ) {
                             Column {
-                                // Windows-like title bar
                                 Row(
-                                    Modifier.fillMaxWidth().background(Color(0xFFFFFFFF)).padding(start = 10.dp, end = 0.dp, top = 0.dp, bottom = 0.dp),
+                                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("custvnik.png", fontSize = 13.sp, color = Color(0xFF111111), modifier = Modifier.weight(1f))
-                                    // minimize
-                                    Box(
-                                        Modifier.size(width = 46.dp, height = 34.dp).clickable { easterMin = true },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        androidx.compose.foundation.Canvas(Modifier.size(10.dp, 10.dp)) {
-                                            drawLine(Color(0xFF111111), start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f), end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2f), strokeWidth = 1.5f)
-                                        }
+                                    Text("custvnik.png", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { easterMin = true }) {
+                                        Icon(Icons.Rounded.Minimize, contentDescription = "Свернуть", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    // maximize/restore
-                                    Box(
-                                        Modifier.size(width = 46.dp, height = 34.dp).clickable { easterMax = !easterMax },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        androidx.compose.foundation.Canvas(Modifier.size(10.dp, 10.dp)) {
-                                            if (easterMax) {
-                                                // restore: two overlapping squares
-                                                drawRect(Color(0xFF111111), topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.28f, 0f), size = androidx.compose.ui.geometry.Size(size.width * 0.72f, size.height * 0.72f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
-                                                drawRect(Color(0xFFFFFFFF), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * 0.28f), size = androidx.compose.ui.geometry.Size(size.width * 0.72f, size.height * 0.72f))
-                                                drawRect(Color(0xFF111111), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * 0.28f), size = androidx.compose.ui.geometry.Size(size.width * 0.72f, size.height * 0.72f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
-                                            } else {
-                                                drawRect(Color(0xFF111111), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
-                                            }
-                                        }
+                                    IconButton(onClick = { easterMax = !easterMax }) {
+                                        Icon(if (easterMax) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, contentDescription = "На весь экран", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    // close
-                                    Box(
-                                        Modifier.size(width = 46.dp, height = 34.dp).background(Color(0xFFE81123)).clickable { showEaster = false; easterMin = false; easterMax = false },
-                                        contentAlignment = Alignment.Center
+                                    FilledTonalIconButton(
+                                        onClick = { showEaster = false; easterMin = false; easterMax = false },
+                                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                        )
                                     ) {
-                                        androidx.compose.foundation.Canvas(Modifier.size(10.dp, 10.dp)) {
-                                            drawLine(Color.White, start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(size.width, size.height), strokeWidth = 1.6f)
-                                            drawLine(Color.White, start = androidx.compose.ui.geometry.Offset(size.width, 0f), end = androidx.compose.ui.geometry.Offset(0f, size.height), strokeWidth = 1.6f)
-                                        }
+                                        Icon(Icons.Rounded.Close, contentDescription = "Закрыть")
                                     }
                                 }
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
                                         .then(if (easterMax) Modifier.weight(1f) else Modifier.heightIn(min = 200.dp, max = 520.dp))
-                                        .background(Color(0xFFF0F0F0))
-                                        .padding(8.dp),
+                                        .padding(12.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Image(
                                         painter = painterResource(id = R.drawable.easter_egg),
                                         contentDescription = "Пасхалка",
-                                        modifier = Modifier.fillMaxWidth().then(if (easterMax) Modifier.fillMaxSize() else Modifier),
+                                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).then(if (easterMax) Modifier.fillMaxSize() else Modifier),
                                         contentScale = androidx.compose.ui.layout.ContentScale.Fit
                                     )
                                 }
