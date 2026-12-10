@@ -105,22 +105,48 @@ private fun fetchWeatherByIp(): Pair<String, String> {
         conn.connectTimeout = 12000
         conn.readTimeout = 12000
         conn.setRequestProperty("Accept", "application/json")
+        conn.setRequestProperty("User-Agent", "Custvnik/1.0")
         conn.connect()
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
         return stream.bufferedReader().readText()
     }
-    val ipJson = org.json.JSONObject(getText("https://ipwho.is/"))
-    val city = ipJson.optString("city").ifBlank { ipJson.optString("region") }.ifBlank { "Ваш город" }
-    val country = ipJson.optString("country")
-    val lat = ipJson.optDouble("latitude", Double.NaN)
-    val lon = ipJson.optDouble("longitude", Double.NaN)
-    if (lat.isNaN() || lon.isNaN()) return (if (country.isNotBlank()) "$city, $country" else city) to "Не удалось определить координаты города"
-    val wJson = org.json.JSONObject(getText("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto"))
-    val cur = wJson.optJSONObject("current")
-    val temp = cur?.optDouble("temperature_2m", Double.NaN)
-    val wind = cur?.optDouble("wind_speed_10m", Double.NaN)
-    val codeW = cur?.optInt("weather_code", -1) ?: -1
+
+    data class Geo(val city: String, val country: String, val lat: Double, val lon: Double)
+    fun parseIpWho(text: String): Geo? {
+        val j = org.json.JSONObject(text)
+        if (j.has("success") && !j.optBoolean("success", true)) return null
+        val lat = j.optDouble("latitude", Double.NaN)
+        val lon = j.optDouble("longitude", Double.NaN)
+        if (lat.isNaN() || lon.isNaN()) return null
+        val city = j.optString("city").ifBlank { j.optString("region") }.ifBlank { "Ваш город" }
+        return Geo(city, j.optString("country"), lat, lon)
+    }
+    fun parseIpApiCo(text: String): Geo? {
+        val j = org.json.JSONObject(text)
+        val lat = j.optDouble("latitude", Double.NaN)
+        val lon = j.optDouble("longitude", Double.NaN)
+        if (lat.isNaN() || lon.isNaN()) return null
+        val city = j.optString("city").ifBlank { j.optString("region") }.ifBlank { "Ваш город" }
+        val country = j.optString("country_name").ifBlank { j.optString("country") }
+        return Geo(city, country, lat, lon)
+    }
+
+    var geo: Geo? = null
+    var lastErr: Exception? = null
+    for (attempt in listOf(
+        { parseIpWho(getText("https://ipwho.is/")) },
+        { parseIpApiCo(getText("https://ipapi.co/json/")) }
+    )) {
+        try { geo = attempt(); if (geo != null) break } catch (e: Exception) { lastErr = e }
+    }
+    val g = geo ?: throw (lastErr ?: IllegalStateException("Не удалось определить город по IP"))
+
+    val wJson = org.json.JSONObject(getText("https://api.open-meteo.com/v1/forecast?latitude=${g.lat}&longitude=${g.lon}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto"))
+    val cur = wJson.optJSONObject("current") ?: throw IllegalStateException("Нет данных погоды")
+    val temp = cur.optDouble("temperature_2m", Double.NaN)
+    val wind = cur.optDouble("wind_speed_10m", Double.NaN)
+    val codeW = cur.optInt("weather_code", -1)
     val desc = when (codeW) {
         0 -> "Ясно"
         1 -> "Преимущественно ясно"
@@ -136,9 +162,9 @@ private fun fetchWeatherByIp(): Pair<String, String> {
         96, 99 -> "Гроза с градом"
         else -> "Погода"
     }
-    val tempStr = if (temp != null && !temp.isNaN()) String.format("%.1f°C", temp) else "—"
-    val windStr = if (wind != null && !wind.isNaN()) ", ветер ${String.format("%.0f", wind)} км/ч" else ""
-    val place = if (country.isNotBlank()) "$city, $country" else city
+    val tempStr = if (!temp.isNaN()) String.format(java.util.Locale.US, "%.1f°C", temp) else "—"
+    val windStr = if (!wind.isNaN()) ", ветер ${String.format(java.util.Locale.US, "%.0f", wind)} км/ч" else ""
+    val place = if (g.country.isNotBlank()) "${g.city}, ${g.country}" else g.city
     return place to "$desc · $tempStr$windStr"
 }
 
@@ -728,7 +754,7 @@ fun MainShell(
     Scaffold(
         containerColor = C.bg,
         bottomBar = {
-            NavigationBar(containerColor = Color.White, tonalElevation = 2.dp) {
+            NavigationBar(containerColor = C.surface, tonalElevation = 2.dp) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
@@ -819,7 +845,7 @@ fun MainShell(
                     }
                     IconButton(
                         onClick = { if (state.selectedStudentId.isNotBlank()) loadAll() else loadProfile() },
-                        modifier = Modifier.clip(CircleShape).background(Color.White)
+                        modifier = Modifier.clip(CircleShape).background(C.surface)
                     ) { Icon(Icons.Rounded.Refresh, "Обновить", tint = C.primary) }
                     Spacer(Modifier.width(6.dp))
                     IconButton(
@@ -836,17 +862,17 @@ fun MainShell(
                                 }
                             }
                         },
-                        modifier = Modifier.clip(CircleShape).background(Color.White)
+                        modifier = Modifier.clip(CircleShape).background(C.surface)
                     ) { Text("☁️", fontSize = 18.sp) }
                     Spacer(Modifier.width(6.dp))
                     IconButton(
                         onClick = { showGifts = true },
-                        modifier = Modifier.clip(CircleShape).background(Color.White)
+                        modifier = Modifier.clip(CircleShape).background(C.surface)
                     ) { Icon(Icons.Rounded.CardGiftcard, "Подарки", tint = C.primary) }
                     Spacer(Modifier.width(6.dp))
                     IconButton(
                         onClick = { showSettings = true },
-                        modifier = Modifier.clip(CircleShape).background(Color.White)
+                        modifier = Modifier.clip(CircleShape).background(C.surface)
                     ) { Icon(Icons.Rounded.Settings, "Настройки", tint = C.muted) }
                     Spacer(Modifier.width(8.dp))
                     Box(
@@ -958,7 +984,7 @@ fun MainShell(
                         }
                     },
                     shape = RoundedCornerShape(24.dp),
-                    containerColor = Color.White
+                    containerColor = C.surface
                 )
             }
 
@@ -979,10 +1005,10 @@ fun MainShell(
                     val wMod = if (wMax) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Box(Modifier.fillMaxSize().background(Color(0x33000000)).clickable { /* backdrop */ })
-                        Surface(modifier = wMod, shape = if (wMax) RoundedCornerShape(0.dp) else RoundedCornerShape(10.dp), color = Color(0xFFF4F4F4), shadowElevation = 14.dp) {
+                        Surface(modifier = wMod, shape = if (wMax) RoundedCornerShape(0.dp) else RoundedCornerShape(10.dp), color = C.surface, shadowElevation = 14.dp) {
                             Column {
-                                Row(Modifier.fillMaxWidth().background(Color(0xFFE8E8E8)).padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Погода", color = Color(0xFF1F1F1F), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                                Row(Modifier.fillMaxWidth().background(C.surfaceVariant).padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Погода", color = C.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                                     WindowCtl("min") { wMin = true }
                                     Spacer(Modifier.width(2.dp))
                                     WindowCtl(if (wMax) "restore" else "max") { wMax = !wMax }
@@ -991,9 +1017,9 @@ fun MainShell(
                                 }
                                 Column(Modifier.padding(16.dp)) {
                                     if (weatherLoading) {
-                                        Text("Определяем город и погоду...", color = Color(0xFF333333))
+                                        Text("Определяем город и погоду...", color = C.muted)
                                     } else if (weatherErr != null) {
-                                        Text(weatherErr!!, color = Color(0xFF8A2F2F), fontSize = 13.sp)
+                                        Text(weatherErr!!, color = C.rose, fontSize = 13.sp)
                                         Spacer(Modifier.height(10.dp))
                                         Button(onClick = {
                                             weatherLoading = true; weatherErr = null
@@ -1005,11 +1031,11 @@ fun MainShell(
                                             }
                                         }) { Text("Повторить") }
                                     } else {
-                                        Text(weatherCity.ifBlank { "Ваш город" }, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1F1F1F))
+                                        Text(weatherCity.ifBlank { "Ваш город" }, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.text)
                                         Spacer(Modifier.height(8.dp))
-                                        Text(weatherLine.ifBlank { "Нет данных" }, fontSize = 16.sp, color = Color(0xFF333333))
+                                        Text(weatherLine.ifBlank { "Нет данных" }, fontSize = 16.sp, color = C.text)
                                         Spacer(Modifier.height(12.dp))
-                                        Text("Показываем только город (без точного адреса).", fontSize = 12.sp, color = Color(0xFF666666))
+                                        Text("Показываем только город (без точного адреса).", fontSize = 12.sp, color = C.muted)
                                     }
                                 }
                             }
@@ -1708,7 +1734,7 @@ fun SettingsSheet(
     var updating by remember { mutableStateOf(false) }
     var showDiag by remember { mutableStateOf(false) }
     var showEaster by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = C.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("Настройки", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.text)
             Spacer(Modifier.height(16.dp))
