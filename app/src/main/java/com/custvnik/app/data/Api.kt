@@ -154,7 +154,29 @@ class Api(
                         return@doReq resp.code to body
                     }
                 }
-                var (code, body) = doReq(true, "familymp")
+                fun doReqSpa(): Pair<Int, String> {
+                    val b = Request.Builder().url(url)
+                        .header("Accept", "application/json, text/plain, */*")
+                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36")
+                        .header("X-Requested-With", "XMLHttpRequest")
+                        .header("Referer", "$host/")
+                        .header("Origin", host)
+                    val liveCookie = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
+                    val t = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookie)?.groupValues?.get(1) ?: "" }
+                    if (t.isNotBlank()) b.header("Authorization", "Bearer $t")
+                    if (liveCookie.isNotBlank()) b.header("Cookie", liveCookie)
+                    client.newCall(b.get().build()).execute().use { resp ->
+                        val body = resp.body?.string() ?: ""
+                        return Pair(resp.code, body)
+                    }
+                }
+                // Try SPA-like headers first (matches what web portal sends)
+                var (code, body) = doReqSpa()
+                if (code == 401 || code == 403) {
+                    ApiDebug.log("$code $path (spa) -> retry familymp")
+                    val r1 = doReq(true, "familymp")
+                    code = r1.first; body = r1.second
+                }
                 if (code == 401 || code == 403) {
                     ApiDebug.log("$code $path (auth,familymp) -> retry familyweb")
                     val r2 = doReq(true, "familyweb")
