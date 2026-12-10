@@ -151,7 +151,7 @@ class Api(
                         if ((resp.code == 401 || resp.code == 403) && (path.contains("/v3/userinfo") || path.contains("/v1/sudir") || path.contains("token/generate"))) {
                             throw SessionExpiredException("Сессия истекла (HTTP ${resp.code}). Нужно войти снова.")
                         }
-                        return@doReq resp.code to body
+                        resp.code to body
                     }
                 }
                 fun doReqSpa(): Pair<Int, String> {
@@ -163,11 +163,15 @@ class Api(
                         .header("Origin", host)
                     val liveCookie = cookieProvider?.invoke()?.takeIf { it.isNotBlank() } ?: cookieHeader
                     val t = token.ifBlank { Regex("aupd_token=([^;]+)").find(liveCookie)?.groupValues?.get(1) ?: "" }
-                    if (t.isNotBlank()) b.header("Authorization", "Bearer $t")
+                    if (t.isNotBlank()) {
+                        b.header("Authorization", "Bearer $t")
+                        b.header("Auth-Token", t)
+                        b.header("Aupd-Token", t)
+                    }
                     if (liveCookie.isNotBlank()) b.header("Cookie", liveCookie)
                     client.newCall(b.get().build()).execute().use { resp ->
                         val body = resp.body?.string() ?: ""
-                        return Pair(resp.code, body)
+                        resp.code to body
                     }
                 }
                 // Try SPA-like headers first (matches what web portal sends)
@@ -247,6 +251,29 @@ class Api(
             val payload = decodeJwtPayload(tForIds)
             if (payload != null) {
                 Regex("\"(msh|sub|person_id|personId|profile_id|profileId|student_profile_id|studentProfileId)\"\\s*:\\s*\"?([0-9a-fA-F-]{6,})\"?").findAll(payload).forEach { m -> ids.add(m.groupValues[2]) }
+            }
+        }
+        // harvest numeric/string ids from probe payloads
+        fun harvestIds(body: String) {
+            Regex("\"(?:student_id|studentId|person_id|personId|profile_id|profileId|id|user_id|userId|edu_id|eduId|contract_id|contingent_guid)\"\\s*:\\s*\\"?([0-9a-fA-F-]{4,})\\"?").findAll(body).forEach { m ->
+                val v = m.groupValues[1]
+                if (v != "0" && v != "1" && v != "2") ids.add(v)
+            }
+        }
+        val extraProbes = listOf(
+            "/v1/user/childrens?timeout=20",
+            "/api/family/web/v1/person-details",
+            "/api/family/web/v1/profile",
+            "/api/family/web/v1/students",
+            "/api/family/web/v1/school/short?student_id=$uid",
+            "/api/family/web/v1/school/short?person_id=$uid"
+        )
+        for (ep in extraProbes) {
+            val r = getRaw(ep)
+            if (r.isSuccess) {
+                val b = r.getOrNull().orEmpty()
+                harvestIds(b)
+                ApiDebug.log("PROBE OK $ep -> ${b.take(180).replace("\n"," ")}")
             }
         }
         extraIds = ids.toList()
