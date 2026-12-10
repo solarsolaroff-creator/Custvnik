@@ -98,6 +98,50 @@ class JsBridge {
     fun onCapture(url: String, body: String) { ApiDebug.putCapture(url, body) }
 }
 
+private fun fetchWeatherByIp(): Pair<String, String> {
+    fun getText(url: String): String {
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        conn.instanceFollowRedirects = true
+        conn.connectTimeout = 12000
+        conn.readTimeout = 12000
+        conn.setRequestProperty("Accept", "application/json")
+        conn.connect()
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+        return stream.bufferedReader().readText()
+    }
+    val ipJson = org.json.JSONObject(getText("https://ipwho.is/"))
+    val city = ipJson.optString("city").ifBlank { ipJson.optString("region") }.ifBlank { "Ваш город" }
+    val country = ipJson.optString("country")
+    val lat = ipJson.optDouble("latitude", Double.NaN)
+    val lon = ipJson.optDouble("longitude", Double.NaN)
+    if (lat.isNaN() || lon.isNaN()) return (if (country.isNotBlank()) "$city, $country" else city) to "Не удалось определить координаты города"
+    val wJson = org.json.JSONObject(getText("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto"))
+    val cur = wJson.optJSONObject("current")
+    val temp = cur?.optDouble("temperature_2m", Double.NaN)
+    val wind = cur?.optDouble("wind_speed_10m", Double.NaN)
+    val codeW = cur?.optInt("weather_code", -1) ?: -1
+    val desc = when (codeW) {
+        0 -> "Ясно"
+        1 -> "Преимущественно ясно"
+        2 -> "Переменная облачность"
+        3 -> "Пасмурно"
+        45, 48 -> "Туман"
+        51, 53, 55, 56, 57 -> "Морось"
+        61, 63, 65, 66, 67 -> "Дождь"
+        71, 73, 75, 77 -> "Снег"
+        80, 81, 82 -> "Ливень"
+        85, 86 -> "Снегопад"
+        95 -> "Гроза"
+        96, 99 -> "Гроза с градом"
+        else -> "Погода"
+    }
+    val tempStr = if (temp != null && !temp.isNaN()) String.format("%.1f°C", temp) else "—"
+    val windStr = if (wind != null && !wind.isNaN()) ", ветер ${String.format("%.0f", wind)} км/ч" else ""
+    val place = if (country.isNotBlank()) "$city, $country" else city
+    return place to "$desc · $tempStr$windStr"
+}
+
 fun applyAppIcon(context: Context, icon: String) {
     try {
         val pm = context.packageManager
@@ -497,6 +541,11 @@ fun MainShell(
     LaunchedEffect(savedProfileName) { if (savedProfileName.isNotBlank()) state = state.copy(savedName = savedProfileName) }
     var showSettings by remember { mutableStateOf(false) }
     var showGifts by remember { mutableStateOf(false) }
+    var showWeather by remember { mutableStateOf(false) }
+    var weatherLoading by remember { mutableStateOf(false) }
+    var weatherCity by remember { mutableStateOf("") }
+    var weatherLine by remember { mutableStateOf("") }
+    var weatherErr by remember { mutableStateOf<String?>(null) }
     var updateAvailableVersion by remember { mutableStateOf<String?>(null) }
     var updateDismissedVersion by remember { mutableStateOf<String?>(null) }
     var updateInstalling by remember { mutableStateOf(false) }
@@ -774,6 +823,23 @@ fun MainShell(
                     ) { Icon(Icons.Rounded.Refresh, "Обновить", tint = C.primary) }
                     Spacer(Modifier.width(6.dp))
                     IconButton(
+                        onClick = {
+                            showWeather = true
+                            if (weatherLine.isBlank() && !weatherLoading) {
+                                weatherLoading = true
+                                weatherErr = null
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) { runCatching { fetchWeatherByIp() } }
+                                    res.onSuccess { (city, line) -> weatherCity = city; weatherLine = line }
+                                        .onFailure { weatherErr = "Не удалось определить погоду: ${it.message}" }
+                                    weatherLoading = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.clip(CircleShape).background(Color.White)
+                    ) { Text("☁️", fontSize = 18.sp) }
+                    Spacer(Modifier.width(6.dp))
+                    IconButton(
                         onClick = { showGifts = true },
                         modifier = Modifier.clip(CircleShape).background(Color.White)
                     ) { Icon(Icons.Rounded.CardGiftcard, "Подарки", tint = C.primary) }
@@ -894,6 +960,62 @@ fun MainShell(
                     shape = RoundedCornerShape(24.dp),
                     containerColor = Color.White
                 )
+            }
+
+            if (showWeather) {
+                var wMax by remember { mutableStateOf(false) }
+                var wMin by remember { mutableStateOf(false) }
+                if (wMin) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Surface(onClick = { wMin = false }, shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp), color = Color(0xFFEDEDED), shadowElevation = 6.dp) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Погода — ${if (weatherCity.isNotBlank()) weatherCity else "город"}", color = Color(0xFF222222), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.width(10.dp))
+                                Text("нажмите, чтобы открыть", color = Color(0xFF666666), fontSize = 11.sp)
+                            }
+                        }
+                    }
+                } else {
+                    val wMod = if (wMax) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize().background(Color(0x33000000)).clickable { /* backdrop */ })
+                        Surface(modifier = wMod, shape = if (wMax) RoundedCornerShape(0.dp) else RoundedCornerShape(10.dp), color = Color(0xFFF4F4F4), shadowElevation = 14.dp) {
+                            Column {
+                                Row(Modifier.fillMaxWidth().background(Color(0xFFE8E8E8)).padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Погода", color = Color(0xFF1F1F1F), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                                    WindowCtl("min") { wMin = true }
+                                    Spacer(Modifier.width(2.dp))
+                                    WindowCtl(if (wMax) "restore" else "max") { wMax = !wMax }
+                                    Spacer(Modifier.width(2.dp))
+                                    WindowCtl("close") { showWeather = false }
+                                }
+                                Column(Modifier.padding(16.dp)) {
+                                    if (weatherLoading) {
+                                        Text("Определяем город и погоду...", color = Color(0xFF333333))
+                                    } else if (weatherErr != null) {
+                                        Text(weatherErr!!, color = Color(0xFF8A2F2F), fontSize = 13.sp)
+                                        Spacer(Modifier.height(10.dp))
+                                        Button(onClick = {
+                                            weatherLoading = true; weatherErr = null
+                                            scope.launch {
+                                                val res = withContext(Dispatchers.IO) { runCatching { fetchWeatherByIp() } }
+                                                res.onSuccess { (city, line) -> weatherCity = city; weatherLine = line }
+                                                    .onFailure { weatherErr = "Не удалось определить погоду: ${it.message}" }
+                                                weatherLoading = false
+                                            }
+                                        }) { Text("Повторить") }
+                                    } else {
+                                        Text(weatherCity.ifBlank { "Ваш город" }, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1F1F1F))
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(weatherLine.ifBlank { "Нет данных" }, fontSize = 16.sp, color = Color(0xFF333333))
+                                        Spacer(Modifier.height(12.dp))
+                                        Text("Показываем только город (без точного адреса).", fontSize = 12.sp, color = Color(0xFF666666))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             if (showGifts) {

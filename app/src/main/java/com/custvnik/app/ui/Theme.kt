@@ -135,3 +135,22 @@ fun CustvnikTheme(style: String = "m3", content: @Composable () -> Unit) {
         MaterialTheme(colorScheme = colors, shapes = M3Shapes, content = content)
     }
 }
+
+object C {
+    val bg: Color @Composable get() = LocalPalette.current.bg
+    val surface: Color @Composable get() = LocalPalette.current.surface
+    val text: Color @Composable get() = LocalPalette.current.text
+    val muted: Color @Composable get() = LocalPalette.current.muted
+    val line: Color @Composable get() = LocalPalette.current.line
+    val primary: Color @Composable get() = LocalPalette.current.primary
+    val primary2: Color @Composable get() = LocalPalette.current.primary2
+    val primarySoft: Color @Composable get() = LocalPalette.current.primarySoft
+    val green: Color @Composable get() = LocalPalette.current.green
+    val greenSoft: Color @Composable get() = LocalPalette.current.greenSoft
+    val amber: Color @Composable get() = LocalPalette.current.amber
+    val amberSoft: Color @Composable get() = LocalPalette.current.amberSoft
+    val rose: Color @Composable get() = LocalPalette.current.rose
+    val roseSoft: Color @Composable get() = LocalPalette.current.roseSoft
+    val blue: Color @Composable get() = LocalPalette.current.blue
+    val blueSoft: Color @Composable get() = LocalPalette.current.blueSoft
+}
