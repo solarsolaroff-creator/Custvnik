@@ -1007,7 +1007,7 @@ fun MainShell(
                         Box(Modifier.fillMaxSize().background(Color(0x33000000)).clickable { /* backdrop */ })
                         Surface(modifier = wMod, shape = if (wMax) RoundedCornerShape(0.dp) else RoundedCornerShape(10.dp), color = C.surface, shadowElevation = 14.dp) {
                             Column {
-                                Row(Modifier.fillMaxWidth().background(C.surfaceVariant).padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().background(C.bg).padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("Погода", color = C.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                                     WindowCtl("min") { wMin = true }
                                     Spacer(Modifier.width(2.dp))
