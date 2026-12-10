@@ -1652,19 +1652,74 @@ fun SettingsSheet(
                 Text(updateStatus!!, fontSize = 12.sp, color = C.muted)
             }
             if (showEaster) {
-                AlertDialog(
-                    onDismissRequest = { showEaster = false },
-                    confirmButton = { TextButton(onClick = { showEaster = false }) { Text("Закрыть") } },
-                    title = null,
-                    text = {
-                        Image(
-                            painter = painterResource(id = R.drawable.easter_egg),
-                            contentDescription = "Пасхалка",
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                        )
+                var easterMax by remember { mutableStateOf(false) }
+                var easterMin by remember { mutableStateOf(false) }
+                if (easterMin) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Surface(
+                            onClick = { easterMin = false },
+                            shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp),
+                            color = Color(0xFFEDEDED),
+                            shadowElevation = 6.dp
+                        ) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("🖼️ custvnik.exe", fontSize = 13.sp, color = Color(0xFF222222), fontWeight = FontWeight.Medium)
+                            }
+                        }
                     }
-                )
+                } else {
+                    androidx.compose.ui.window.Dialog(
+                        onDismissRequest = { showEaster = false; easterMin = false; easterMax = false },
+                        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = !easterMax)
+                    ) {
+                        Surface(
+                            modifier = if (easterMax) Modifier.fillMaxSize() else Modifier.fillMaxWidth().padding(8.dp),
+                            shape = if (easterMax) RoundedCornerShape(0.dp) else RoundedCornerShape(8.dp),
+                            color = Color(0xFFF0F0F0),
+                            shadowElevation = 12.dp
+                        ) {
+                            Column {
+                                // Windows-like title bar
+                                Row(
+                                    Modifier.fillMaxWidth().background(Color(0xFFFFFFFF)).padding(start = 10.dp, end = 0.dp, top = 0.dp, bottom = 0.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("custvnik.png", fontSize = 13.sp, color = Color(0xFF111111), modifier = Modifier.weight(1f))
+                                    // minimize
+                                    Box(
+                                        Modifier.size(width = 46.dp, height = 34.dp).clickable { easterMin = true },
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("—", fontSize = 14.sp, color = Color(0xFF111111)) }
+                                    // maximize/restore
+                                    Box(
+                                        Modifier.size(width = 46.dp, height = 34.dp).clickable { easterMax = !easterMax },
+                                        contentAlignment = Alignment.Center
+                                    ) { Text(if (easterMax) "❐" else "□", fontSize = 14.sp, color = Color(0xFF111111)) }
+                                    // close
+                                    Box(
+                                        Modifier.size(width = 46.dp, height = 34.dp).background(Color(0xFFE81123)).clickable { showEaster = false; easterMin = false; easterMax = false },
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("✕", fontSize = 14.sp, color = Color.White) }
+                                }
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .then(if (easterMax) Modifier.weight(1f) else Modifier.heightIn(min = 200.dp, max = 520.dp))
+                                        .background(Color(0xFFF0F0F0))
+                                        .padding(8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.easter_egg),
+                                        contentDescription = "Пасхалка",
+                                        modifier = Modifier.fillMaxWidth().then(if (easterMax) Modifier.fillMaxSize() else Modifier),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
             if (showDiag) {
                 Spacer(Modifier.height(10.dp))
