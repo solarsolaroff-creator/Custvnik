@@ -1,20 +1,79 @@
 package com.custvnik.app.ui
 
-import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-private val FallbackLight = lightColorScheme()
+private val StandardColors = lightColorScheme(
+    primary = Color(0xFF5B6CFF),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE8EBFF),
+    onPrimaryContainer = Color(0xFF1A2370),
+    secondary = Color(0xFF7C5CFF),
+    onSecondary = Color.White,
+    background = Color(0xFFF6F7FB),
+    onBackground = Color(0xFF1A1D2B),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF1A1D2B),
+    surfaceVariant = Color(0xFFF0F2F8),
+    onSurfaceVariant = Color(0xFF5F657D),
+    outline = Color(0xFFE3E6F0),
+    error = Color(0xFFD95366)
+)
+
+private val M3Colors = lightColorScheme(
+    primary = Color(0xFF6750A4),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFEADDFF),
+    onPrimaryContainer = Color(0xFF21005D),
+    secondary = Color(0xFF625B71),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE8DEF8),
+    onSecondaryContainer = Color(0xFF1D192B),
+    tertiary = Color(0xFF7D5260),
+    tertiaryContainer = Color(0xFFFFD8E4),
+    background = Color(0xFFFFFBFE),
+    onBackground = Color(0xFF1C1B1F),
+    surface = Color(0xFFFFFBFE),
+    onSurface = Color(0xFF1C1B1F),
+    surfaceVariant = Color(0xFFF3EDF7),
+    onSurfaceVariant = Color(0xFF49454F),
+    outline = Color(0xFFCAC4D0),
+    outlineVariant = Color(0xFFE7E0EC),
+    error = Color(0xFFB3261E),
+    errorContainer = Color(0xFFF9DEDC)
+)
+
+private val WinterColors = darkColorScheme(
+    primary = Color(0xFF9CC9FF),
+    onPrimary = Color(0xFF00315E),
+    primaryContainer = Color(0xFF1E4B7A),
+    onPrimaryContainer = Color(0xFFD6E9FF),
+    secondary = Color(0xFFB9C8DA),
+    onSecondary = Color(0xFF243240),
+    secondaryContainer = Color(0xFF3A4857),
+    onSecondaryContainer = Color(0xFFD6E4F7),
+    tertiary = Color(0xFFD2C2F2),
+    tertiaryContainer = Color(0xFF4A3E66),
+    background = Color(0xFF0B1622),
+    onBackground = Color(0xFFE3EDF8),
+    surface = Color(0xFF121E2B),
+    onSurface = Color(0xFFE3EDF8),
+    surfaceVariant = Color(0xFF1A2A3A),
+    onSurfaceVariant = Color(0xFFB8C8D9),
+    outline = Color(0xFF3A4D61),
+    outlineVariant = Color(0xFF2A3A4B),
+    error = Color(0xFFFFB4AB),
+    errorContainer = Color(0xFF93000A)
+)
 
 data class AppPalette(
     val bg: Color,
@@ -35,7 +94,7 @@ data class AppPalette(
     val blueSoft: Color,
 )
 
-fun paletteFromScheme(s: ColorScheme) = AppPalette(
+fun paletteFromScheme(s: ColorScheme, style: String) = AppPalette(
     bg = s.background,
     surface = s.surface,
     text = s.onSurface,
@@ -44,17 +103,17 @@ fun paletteFromScheme(s: ColorScheme) = AppPalette(
     primary = s.primary,
     primary2 = s.secondary,
     primarySoft = s.primaryContainer,
-    green = Color(0xFF386A20),
-    greenSoft = s.tertiaryContainer,
-    amber = Color(0xFF7A5900),
-    amberSoft = s.secondaryContainer,
+    green = if (style == "winter") Color(0xFF8FD19A) else Color(0xFF4CAF7A),
+    greenSoft = if (style == "winter") Color(0xFF1E3A2A) else Color(0xFFEAF7F1),
+    amber = if (style == "winter") Color(0xFFF2C97D) else Color(0xFFE6A85C),
+    amberSoft = if (style == "winter") Color(0xFF3A2F1A) else Color(0xFFFFF5E6),
     rose = s.error,
     roseSoft = s.errorContainer,
-    blue = s.tertiary,
-    blueSoft = s.tertiaryContainer,
+    blue = if (style == "winter") Color(0xFF9CC9FF) else Color(0xFF5B9BFF),
+    blueSoft = if (style == "winter") Color(0xFF1A334D) else Color(0xFFEDF4FF),
 )
 
-val LocalPalette = staticCompositionLocalOf { paletteFromScheme(FallbackLight) }
+val LocalPalette = staticCompositionLocalOf { paletteFromScheme(M3Colors, "m3") }
 
 private val M3Shapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
@@ -66,9 +125,12 @@ private val M3Shapes = Shapes(
 
 @Composable
 fun CustvnikTheme(style: String = "m3", content: @Composable () -> Unit) {
-    val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val colors = if (dynamic) dynamicLightColorScheme(LocalContext.current) else FallbackLight
-    val palette = paletteFromScheme(colors)
+    val colors = when (style) {
+        "standard" -> StandardColors
+        "winter" -> WinterColors
+        else -> M3Colors
+    }
+    val palette = paletteFromScheme(colors, style)
     CompositionLocalProvider(LocalPalette provides palette) {
         MaterialTheme(colorScheme = colors, shapes = M3Shapes, content = content)
     }

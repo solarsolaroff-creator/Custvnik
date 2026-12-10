@@ -41,6 +41,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
@@ -691,7 +698,8 @@ fun MainShell(
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize()) {
             // Hidden WebView for same-origin API calls
             AndroidView(
                 factory = { ctx ->
@@ -905,6 +913,8 @@ fun MainShell(
                     onClose = { showSettings = false }
                 )
             }
+        }
+        if (savedStyle == "winter") SnowOverlay()
         }
     }
 }
@@ -1582,6 +1592,16 @@ fun SettingsSheet(
             Spacer(Modifier.height(16.dp))
 
 
+            Text("Стиль", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.text)
+            Text("По умолчанию: Material 3", fontSize = 12.sp, color = C.muted)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StyleChoice("M3", currentStyle == "m3" || (currentStyle != "standard" && currentStyle != "winter"), { onSelectStyle("m3") })
+                StyleChoice("Стандарт", currentStyle == "standard", { onSelectStyle("standard") })
+                StyleChoice("Зимняя ночь", currentStyle == "winter", { onSelectStyle("winter") })
+            }
+
+            Spacer(Modifier.height(18.dp))
             Text("Иконка приложения", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.text)
             Text("Выберите иконку (может потребоваться перезапуск лаунчера)", fontSize = 12.sp, color = C.muted)
             Spacer(Modifier.height(14.dp))
@@ -1832,6 +1852,56 @@ fun SettingsSheet(
 }
 
 @Composable
+@Composable
+fun SnowOverlay() {
+    val flakes = remember {
+        List(70) { i ->
+            val rnd = kotlin.random.Random(i * 9973 + 17)
+            floatArrayOf(
+                rnd.nextFloat(),                 // x
+                rnd.nextFloat(),                 // start y
+                0.4f + rnd.nextFloat() * 0.8f,   // speed
+                1.5f + rnd.nextFloat() * 3.5f,   // radius
+                0.25f + rnd.nextFloat() * 0.55f  // alpha
+            )
+        }
+    }
+    val t = rememberInfiniteTransition(label = "snow")
+    val y = t.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 9000, easing = LinearEasing), RepeatMode.Restart),
+        label = "snowY"
+    )
+    Canvas(Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        flakes.forEach { f ->
+            val x = f[0] * w
+            val yy = ((f[1] + y.value * f[2]) % 1f) * h
+            drawCircle(
+                color = Color.White.copy(alpha = f[4]),
+                radius = f[3],
+                center = androidx.compose.ui.geometry.Offset(x, yy)
+            )
+        }
+    }
+}
+
+@Composable
+fun StyleChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) C.primarySoft else C.surface)
+            .border(1.5.dp, if (selected) C.primary else C.line, RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) C.primary else C.text)
+    }
+}
+
 fun IconChoice(label: String, selected: Boolean, icon: String, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

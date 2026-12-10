@@ -113,8 +113,23 @@ class Api(
         val wf = webFetch
         if (wf != null) {
             val r = wf(path)
-            if (r.isSuccess) { ApiDebug.log("WF OK $path"); return r }
-            else ApiDebug.log("WF ERR $path -> ${r.exceptionOrNull()?.message?.take(120)}")
+            if (r.isSuccess) {
+                val body = r.getOrNull().orEmpty()
+                val low = body.take(260).lowercase()
+                val bad = body.length < 2 ||
+                    low.contains("\"apikey\":null") ||
+                    low.contains("you're not allowed") ||
+                    low.contains("\"http_status_code\":401") ||
+                    low.contains("\"http_status_code\":403") ||
+                    low.contains("<!doctype html")
+                if (!bad) {
+                    ApiDebug.log("WF OK $path (${body.length})")
+                    return r
+                }
+                ApiDebug.log("WF BAD $path -> ${body.take(140).replace("\n"," ")}")
+            } else {
+                ApiDebug.log("WF ERR $path -> ${r.exceptionOrNull()?.message?.take(120)}")
+            }
         }
         return withContext(Dispatchers.IO) {
             runCatching {
