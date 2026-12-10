@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 object ApiDebug {
     val lines = ArrayDeque<String>()
     val captured = java.util.concurrent.ConcurrentHashMap<String, String>()
+    val learnedIds = java.util.concurrent.CopyOnWriteArraySet<String>()
     fun log(s: String) {
         synchronized(lines) {
             lines.addLast(s)
@@ -32,13 +33,24 @@ object ApiDebug {
             url.contains("avatar") -> "avatar"
             else -> return
         }
-        val preview = body.take(180).replace("\n"," ").replace("\r","")
-        log("CAPTURE $key <- ${url.take(140)} (${body.length}) :: $preview")
+        // JS appends " HDR:..." to body for debugging; strip it for parsing/storage.
+        val hdrIdx = body.lastIndexOf(" HDR:")
+        val cleanBody = if (hdrIdx > 0) body.substring(0, hdrIdx) else body
+        val hdr = if (hdrIdx > 0) body.substring(hdrIdx + 1).take(400) else ""
+        val preview = cleanBody.take(180).replace("\n"," ").replace("\r","")
+        log("CAPTURE $key <- ${url.take(140)} (${cleanBody.length}) :: $preview" + if (hdr.isNotBlank()) " :: $hdr" else "")
         // don't overwrite a good-looking capture with an obvious error/empty
-        val bad = body.length < 10 || preview.contains("\"http_status_code\":4") || preview.contains("\"status\":4") || preview.contains("Bad Request") || preview == "[]" || preview == "{}"
+        val bad = cleanBody.length < 10 || preview.contains("\"http_status_code\":4") || preview.contains("\"status\":4") || preview.contains("Bad Request") || preview == "[]" || preview == "{}"
+        // learn IDs from good real requests (the ones the portal actually uses)
+        if (!bad) {
+            Regex("(?:student_id|student_profile_id|person_id|person_ids|contingent_id|user_id)=([0-9a-fA-F-]{2,64})").findAll(url).forEach { m ->
+                val v = m.groupValues[1]
+                if (v != "0" && v != "null") learnedIds.add(v)
+            }
+        }
         val prev = captured[key]
-        if (bad && prev != null && prev.length > body.length) return
-        if (body.length > 20) captured[key] = body.take(200000)
+        if (bad && prev != null && prev.length > cleanBody.length) return
+        if (cleanBody.length > 20) captured[key] = cleanBody.take(200000)
     }
     fun dump(): String = synchronized(lines) {
         val body = lines.joinToString("\n")
@@ -305,19 +317,27 @@ class Api(
         Result.failure(lastErr ?: IllegalStateException("Профиль не найден"))
     }
 
-    private fun idsFor(studentId: String): List<String> = (listOf(studentId) + extraIds).filter { it.isNotBlank() && it != "0" }.distinct()
+    private fun idsFor(studentId: String): List<String> = (listOf(studentId) + extraIds + ApiDebug.learnedIds.toList()).filter { it.isNotBlank() && it != "0" }.distinct()
 
     suspend fun getSchedule(studentId: String, date: LocalDate): Result<List<Activity>> = withContext(Dispatchers.IO) {
+        ApiDebug.captured["schedule"]?.let { body ->
+            parseActivities(body).onSuccess { if (it.isNotEmpty()) return@withContext Result.success(it) }
+        }
         val d = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val candidates = listOf(
-            "/api/family/web/v1/schedule?student_id=$studentId&date=$d",
-            "/api/family/web/v1/schedule?student_id=$studentId&date_from=$d&date_to=$d"
-        )
+        val candidates = mutableListOf<String>()
+        for (sid in idsFor(studentId)) {
+            candidates += listOf(
+                "/api/family/web/v1/schedule?student_id=$sid&date=$d",
+                "/api/family/web/v1/schedule?student_id=$sid&date_from=$d&date_to=$d",
+                "/api/family/web/v1/schedule/short?person_ids=$sid&dates=$d",
+                "/api/family/web/v1/schedule/short?student_id=$sid&dates=$d"
+            )
+        }
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
             if (r.isSuccess) {
-                parseActivities(r.getOrNull()!!).onSuccess { return@withContext Result.success(it) }.onFailure { lastErr = it }
+                parseActivities(r.getOrNull()!!).onSuccess { if (it.isNotEmpty()) return@withContext Result.success(it) }.onFailure { lastErr = it }
             } else lastErr = r.exceptionOrNull()
         }
         Result.failure(lastErr ?: IllegalStateException("Расписание недоступно"))
@@ -348,17 +368,25 @@ class Api(
     }
 
     suspend fun getHomework(studentId: String, from: LocalDate, to: LocalDate): Result<List<HomeworkItem>> = withContext(Dispatchers.IO) {
+        ApiDebug.captured["homework"]?.let { body ->
+            parseHomework(body).onSuccess { if (it.isNotEmpty()) return@withContext Result.success(it) }
+        }
         val f = from.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val t = to.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val candidates = listOf(
-            "/api/family/web/v1/homeworks?from=$f&to=$t&student_id=$studentId",
-            "/api/family/web/v1/homeworks?student_id=$studentId&date_from=$f&date_to=$t"
-        )
+        val candidates = mutableListOf<String>()
+        for (sid in idsFor(studentId)) {
+            candidates += listOf(
+                "/api/family/web/v1/homeworks?from=$f&to=$t&student_id=$sid",
+                "/api/family/web/v1/homeworks?student_id=$sid&from=$f&to=$t",
+                "/api/family/web/v1/homeworks?student_id=$sid&date_from=$f&date_to=$t",
+                "/api/family/web/v1/homeworks/short?student_profile_id=$sid&from=$f&to=$t"
+            )
+        }
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
             if (r.isSuccess) {
-                parseHomework(r.getOrNull()!!).onSuccess { return@withContext Result.success(it) }.onFailure { lastErr = it }
+                parseHomework(r.getOrNull()!!).onSuccess { if (it.isNotEmpty()) return@withContext Result.success(it) }.onFailure { lastErr = it }
             } else lastErr = r.exceptionOrNull()
         }
         Result.failure(lastErr ?: IllegalStateException("Домашние задания недоступны"))
@@ -381,18 +409,25 @@ class Api(
     }
 
     suspend fun getMarks(studentId: String, from: LocalDate, to: LocalDate): Result<List<MarksSubject>> = withContext(Dispatchers.IO) {
+        ApiDebug.captured["marks"]?.let { body ->
+            parseMarks(body).onSuccess { if (it.isNotEmpty()) return@withContext Result.success(it) }
+        }
         val f = from.format(DateTimeFormatter.ISO_LOCAL_DATE)
         val t = to.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val candidates = listOf(
-            "/api/family/web/v1/marks?student_id=$studentId&from=$f&to=$t",
-            "/api/ej/report/family/v1/progress/grades?student_profile_id=$studentId",
-            "/api/family/web/v1/programs/parallel_curriculum/grades?student_id=$studentId"
-        )
+        val candidates = mutableListOf<String>()
+        for (sid in idsFor(studentId)) {
+            candidates += listOf(
+                "/api/family/web/v1/marks?student_id=$sid&from=$f&to=$t&with_behavior_marks=true",
+                "/api/family/web/v1/marks?student_id=$sid&from=$f&to=$t",
+                "/api/family/web/v1/marks?student_profile_id=$sid&from=$f&to=$t",
+                "/api/ej/report/family/v1/progress/grades?student_profile_id=$sid"
+            )
+        }
         var lastErr: Throwable? = null
         for (p in candidates) {
             val r = getRaw(p)
             if (r.isSuccess) {
-                parseMarks(r.getOrNull()!!).onSuccess { return@withContext Result.success(it) }.onFailure { lastErr = it }
+                parseMarks(r.getOrNull()!!).onSuccess { if (it.isNotEmpty()) return@withContext Result.success(it) }.onFailure { lastErr = it }
             } else lastErr = r.exceptionOrNull()
         }
         Result.failure(lastErr ?: IllegalStateException("Оценки недоступны"))
