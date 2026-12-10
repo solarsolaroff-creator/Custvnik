@@ -141,7 +141,7 @@ class Api(
                         b.header("X-Mes-Role", "student")
                     }
                     if (liveCookie.isNotBlank()) b.header("Cookie", liveCookie)
-                    client.newCall(b.get().build()).execute().use { resp ->
+                    return client.newCall(b.get().build()).execute().use { resp ->
                         val body = resp.body?.string() ?: ""
                         val location = resp.header("Location") ?: ""
                         val isLoginRedirect = location.contains("login") || location.contains("esia") || location.contains("auth")
@@ -169,7 +169,7 @@ class Api(
                         b.header("Aupd-Token", t)
                     }
                     if (liveCookie.isNotBlank()) b.header("Cookie", liveCookie)
-                    client.newCall(b.get().build()).execute().use { resp ->
+                    return client.newCall(b.get().build()).execute().use { resp ->
                         val body = resp.body?.string() ?: ""
                         resp.code to body
                     }
@@ -254,8 +254,8 @@ class Api(
             }
         }
         // harvest numeric/string ids from probe payloads
-        fun harvestIds(body: String) {
-            Regex("\"(?:student_id|studentId|person_id|personId|profile_id|profileId|id|user_id|userId|edu_id|eduId|contract_id|contingent_guid)\"\\s*:\\s*\\"?([0-9a-fA-F-]{4,})\\"?").findAll(body).forEach { m ->
+                fun harvestIds(body: String) {
+            Regex(""""(?:student_id|studentId|person_id|personId|profile_id|profileId|id|user_id|userId|edu_id|eduId|contract_id|contingent_guid)"\s*:\s*"?([0-9a-fA-F-]{4,})"?""").findAll(body).forEach { m ->
                 val v = m.groupValues[1]
                 if (v != "0" && v != "1" && v != "2") ids.add(v)
             }
