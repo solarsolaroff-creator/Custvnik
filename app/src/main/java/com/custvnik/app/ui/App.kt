@@ -1974,6 +1974,27 @@ fun SettingsSheet(
 }
 
 @Composable
+fun WindowCtl(kind: String, onClick: () -> Unit) {
+    val close = kind == "close"
+    Box(
+        Modifier.size(width = 46.dp, height = 34.dp)
+            .background(if (close) Color(0xFFC42B1C) else Color.Transparent)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        val c = if (close) Color.White else Color(0xFF1A1A1A)
+        when (kind) {
+            "min" -> Box(Modifier.size(10.dp, 1.dp).background(c))
+            "max" -> Box(Modifier.size(9.dp, 9.dp).border(1.dp, c))
+            "restore" -> Box(Modifier.size(10.dp, 10.dp)) {
+                Box(Modifier.size(7.dp, 7.dp).align(Alignment.TopEnd).border(1.dp, c))
+                Box(Modifier.size(7.dp, 7.dp).align(Alignment.BottomStart).background(Color(0xFFE8E8E8)).border(1.dp, c))
+            }
+            "close" -> Text("✕", color = c, fontSize = 12.sp)
+        }
+    }
+}
+
 @Composable
 fun SnowOverlay() {
     val flakes = remember {
@@ -2024,6 +2045,7 @@ fun StyleChoice(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+@Composable
 fun IconChoice(label: String, selected: Boolean, icon: String, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
