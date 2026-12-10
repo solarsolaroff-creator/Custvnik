@@ -2,9 +2,9 @@ package com.custvnik.app.ui
 
 import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -12,7 +12,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.unit.dp
 
 private val FallbackLight = lightColorScheme()
@@ -36,7 +35,7 @@ data class AppPalette(
     val blueSoft: Color,
 )
 
-fun paletteFromScheme(s: androidx.compose.material3.ColorScheme) = AppPalette(
+fun paletteFromScheme(s: ColorScheme) = AppPalette(
     bg = s.background,
     surface = s.surface,
     text = s.onSurface,
@@ -67,12 +66,8 @@ private val M3Shapes = Shapes(
 
 @Composable
 fun CustvnikTheme(style: String = "m3", content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
     val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val colors = when {
-        dynamic -> if (dark) dynamicDarkColorScheme(LocalContext.current) else dynamicLightColorScheme(LocalContext.current)
-        else -> FallbackLight
-    }
+    val colors = if (dynamic) dynamicLightColorScheme(LocalContext.current) else FallbackLight
     val palette = paletteFromScheme(colors)
     CompositionLocalProvider(LocalPalette provides palette) {
         MaterialTheme(colorScheme = colors, shapes = M3Shapes, content = content)
